@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Steakout mark: a replay "play" wedge sitting on a timeline with a tally tick. -->
+  <rect width="512" height="512" fill="#171717"/>
+  <path d="M190 136 L370 236 L190 336 Z" fill="#f2b705"/>
+  <rect x="112" y="376" width="288" height="16" rx="8" fill="#525252"/>
+  <rect x="236" y="360" width="16" height="48" rx="8" fill="#f2b705"/>
+</svg>

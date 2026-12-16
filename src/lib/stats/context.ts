@@ -1,0 +1,151 @@
+import type { ActionDef, GameConfig, MetricContext, MetricResult, TapRef } from "@/game/types";
+import type { Report } from "@/lib/model";
+
+/** Per-game lookups, built once per config object. */
+interface GameIndex {
+  actions: Map<string, ActionDef>;
+  /** Phases sorted by start, in tenths. */
+  phases: { id: string; start: number }[];
+}
+
+const indexCache = new WeakMap<GameConfig, GameIndex>();
+
+function gameIndex(game: GameConfig): GameIndex {
+  let idx = indexCache.get(game);
+  if (!idx) {
+    idx = {
+      actions: new Map(game.actions.map((a) => [a.code, a])),
+      phases: [...game.phases].sort((a, b) => a.start - b.start).map((p) => ({ id: p.id, start: p.start * 10 })),
+    };
+    indexCache.set(game, idx);
+  }
+  return idx;
+}
+
+/**
+ * The phase a moment falls in. `t` is tenths of a second; phases are in seconds.
+ * A phase runs from its start (inclusive) to the next phase's start. Anything at
+ * or after the last phase's end counts in the last phase; anything before the
+ * first phase counts in the first.
+ */
+export function phaseOf(game: GameConfig, t: number): string {
+  const { phases } = gameIndex(game);
+  if (phases.length === 0) return "";
+  let id = phases[0].id;
+  for (const p of phases) {
+    if (t >= p.start) id = p.id;
+    else break;
+  }
+  return id;
+}
+
+/**
+ * A MetricContext for one report.
+ *
+ * - Undone taps (`u: 1`) are dropped; the rest are sorted by time (ties keep
+ *   tap order). `index` is the tap's position in `report.taps`.
+ * - `count` sums `value` (default 1) of count actions on a counter. Codes no
+ *   longer in the config are ignored. Evidence: every tap that added to it.
+ * - `find` returns taps with those codes. For toggle actions only the taps that
+ *   turn it on count: the 1st, 3rd, 5th... tap of that code, after undone taps
+ *   are dropped. Phase filters apply to the tap's own time.
+ * - `noShow` is passed through; `computeMetrics` turns every value into null.
+ */
+export function buildContext(report: Report, game: GameConfig): MetricContext {
+  const { actions } = gameIndex(game);
+  const reportId = report.id;
+
+  const taps: MetricContext["taps"] = [];
+  report.taps.forEach((tap, index) => {
+    if (tap.u === 1) return;
+    const entry: MetricContext["taps"][number] = { index, t: tap.t, code: tap.c };
+    if (tap.x !== undefined) entry.x = tap.x;
+    if (tap.y !== undefined) entry.y = tap.y;
+    taps.push(entry);
+  });
+  taps.sort((a, b) => a.t - b.t || a.index - b.index);
+
+  const phase = taps.map((tap) => phaseOf(game, tap.t));
+  // For toggles: false on the taps that turn it off.
+  const turnsOn = new Array<boolean>(taps.length).fill(true);
+  const toggleState = new Map<string, boolean>();
+  taps.forEach((tap, i) => {
+    if (actions.get(tap.code)?.kind !== "toggle") return;
+    const on = !toggleState.get(tap.code);
+    toggleState.set(tap.code, on);
+    turnsOn[i] = on;
+  });
+
+  const ref = (i: number): TapRef => ({ reportId, tap: taps[i].index, t: taps[i].t });
+  const inPhases = (i: number, phases?: string[]) => !phases || phases.length === 0 || phases.includes(phase[i]);
+
+  return {
+    reportId,
+    taps,
+    fields: report.fields,
+    noShow: report.noShow,
+    phaseOf: (t) => phaseOf(game, t),
+    count(counter, phases) {
+      let value = 0;
+      const evidence: TapRef[] = [];
+      for (let i = 0; i < taps.length; i++) {
+        const a = actions.get(taps[i].code);
+        if (!a || a.kind !== "count" || a.counter !== counter || !inPhases(i, phases)) continue;
+        value += a.value ?? 1;
+        evidence.push(ref(i));
+      }
+      return { value, evidence };
+    },
+    find(codes, phases) {
+      const set = new Set(codes);
+      const out: TapRef[] = [];
+      for (let i = 0; i < taps.length; i++) {
+        if (!set.has(taps[i].code) || !turnsOn[i] || !inPhases(i, phases)) continue;
+        out.push(ref(i));
+      }
+      return out;
+    },
+  };
+}
+
+function cleanValue(v: unknown): number | boolean | null {
+  if (typeof v === "boolean") return v;
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  return null;
+}
+
+/** Dedupe by (report, tap) and sort by time, so playback runs in order. */
+export function tidyEvidence(evidence: TapRef[]): TapRef[] {
+  const seen = new Set<string>();
+  const out: TapRef[] = [];
+  for (const e of evidence) {
+    const k = `${e.reportId}\u0000${e.tap}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(e);
+  }
+  return out.sort((a, b) => a.t - b.t || (a.reportId < b.reportId ? -1 : a.reportId > b.reportId ? 1 : a.tap - b.tap));
+}
+
+/**
+ * Every metric in the game for one report. No-show reports get null for every
+ * metric with no evidence. A metric that throws or returns something that isn't
+ * a finite number or a boolean gets null too, so one bad metric can't take the
+ * whole team page down.
+ */
+export function computeMetrics(report: Report, game: GameConfig, ctx: MetricContext = buildContext(report, game)): Record<string, MetricResult> {
+  const out: Record<string, MetricResult> = {};
+  for (const m of game.metrics) {
+    if (report.noShow) {
+      out[m.id] = { value: null, evidence: [] };
+      continue;
+    }
+    try {
+      const r = m.compute(ctx);
+      out[m.id] = { value: cleanValue(r?.value), evidence: tidyEvidence(r?.evidence ?? []) };
+    } catch {
+      out[m.id] = { value: null, evidence: [] };
+    }
+  }
+  return out;
+}
