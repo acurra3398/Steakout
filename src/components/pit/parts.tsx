@@ -123,3 +123,14 @@ export function Progress({ value, max, className }: { value: number; max: number
 }
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** "Pit A12": where a team's pit is, from Nexus. Pit orange on any page. */
+export function PitAddress({ pit, className }: { pit: string; className?: string }) {
+  return (
+    <span
+      className={cn("tabular inline-flex h-6 shrink-0 items-center rounded-full bg-orange-soft px-2.5 text-[12px] leading-none font-semibold whitespace-nowrap text-orange-ink", className)}
+    >
+      Pit {pit}
+    </span>
+  );
+}

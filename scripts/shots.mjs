@@ -28,6 +28,8 @@ await mkdir(out, { recursive: true });
 const browser = await webkit.launch();
 const ctx = await browser.newContext(wide ? { viewport: { width: 1280, height: 860 } } : { ...devices["iPhone 15"] });
 if (as) await ctx.addInitScript((id) => localStorage.setItem("steakout-demo-user", id), as);
+// Screenshots show the page, not the add-to-home-screen prompt.
+await ctx.addInitScript(() => localStorage.setItem("steakout.installDismissedAt", String(Date.now())));
 const page = await ctx.newPage();
 page.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
 page.on("console", (m) => m.type() === "error" && console.log("CONSOLE ERROR", m.text().slice(0, 300)));

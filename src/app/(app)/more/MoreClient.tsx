@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { ClipboardList, QrCode, ScanSearch, Wrench, type LucideIcon } from "lucide-react";
+import { ClipboardList, QrCode, ScanSearch, Trophy, Wrench, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { QrShow } from "@/components/qr/QrShow";
@@ -63,6 +63,8 @@ export function MoreClient() {
           <Row href="/pit" icon={Wrench} label="Pit scouting" area="pit" />
           <div className="border-t border-line" />
           <Row href="/prescout" icon={ScanSearch} label="Pre-scouting" area="prescout" />
+          <div className="border-t border-line" />
+          <Row href="/scouts" icon={Trophy} label="Scoreboard" area="more" />
           {isLead && (
             <>
               <div className="border-t border-line" />

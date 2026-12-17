@@ -20,12 +20,14 @@ import {
 import { NotesCard } from "@/components/team/NotesCard";
 import { PitCard } from "@/components/team/PitCard";
 import { EmptyState, Loading, NoEventData, TeamTitle } from "@/components/team/states";
+import { ShotMapCard, teamShots } from "@/components/team/ShotMapCard";
 import { TeamHeader } from "@/components/team/TeamHeader";
 import { Panel, PanelTitle } from "@/components/team/ui";
 import { UpcomingCard } from "@/components/team/UpcomingCard";
 import { game } from "@/game";
 import { db } from "@/lib/db";
 import { useCurrentEvent } from "@/lib/event";
+import { usePits } from "@/lib/nexus/use-pits";
 import { useNow } from "@/lib/hooks";
 import type { Member, Note, Photo } from "@/lib/model";
 import { teamName } from "@/lib/schedule";
@@ -42,6 +44,7 @@ export function TeamClient() {
   const { member, isLead } = useMember();
   const { eventKey, bundle } = useCurrentEvent();
   const stats = useEventStats();
+  const pits = usePits(eventKey);
   const now = useNow();
 
   // This team's pit reports, notes and photos, straight from the phone.
@@ -110,6 +113,7 @@ export function TeamClient() {
         extras={extras}
         member={member}
         isLead={isLead}
+        pit={pits.get(team) ?? null}
         now={now}
       />
     </Screen>
@@ -129,6 +133,7 @@ function TeamBody({
   extras,
   member,
   isLead,
+  pit: pitAddress,
   now,
 }: {
   team: number;
@@ -138,6 +143,7 @@ function TeamBody({
   extras: { pit: Parameters<typeof latestPit>[0]; notes: Note[]; photos: Photo[] };
   member: Member;
   isLead: boolean;
+  pit: string | null;
   now: number;
 }) {
   const ts = stats.teams.get(team);
@@ -154,6 +160,7 @@ function TeamBody({
   const claims = useMemo(() => (stats.claims.get(team) ?? []).map((c) => claimView(c, ts, ctx)), [stats, team, ts, ctx]);
   const consistency = useMemo(() => (ts ? consistencyView(ts, ctx) : null), [ts, ctx]);
   const upcoming = useMemo(() => upcomingMatches(bundle, team), [bundle, team]);
+  const shots = useMemo(() => teamShots(game, ts), [ts]);
   const pit = latestPit(extras.pit).get(team) ?? null;
   const claimFields = new Set(
     game.claims.filter((c) => claims.some((x) => x.check.claimId === c.id)).map((c) => c.pitField),
@@ -165,7 +172,7 @@ function TeamBody({
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] lg:items-start lg:gap-6">
       <div className="contents lg:flex lg:flex-col lg:gap-4">
         <Slot order="order-1">
-          <TeamHeader bundle={bundle} team={team} stats={ts} now={now} />
+          <TeamHeader bundle={bundle} team={team} stats={ts} pit={pitAddress} now={now} />
         </Slot>
         <Slot order="order-2">
           {ts && ts.played > 0 ? (
@@ -180,6 +187,11 @@ function TeamBody({
             </EmptyState>
           )}
         </Slot>
+        {shots.length > 0 && (
+          <Slot order="order-3">
+            <ShotMapCard game={game} shots={shots} />
+          </Slot>
+        )}
         <Slot order="order-3">
           <ClaimsCard claims={claims} pit={pit} now={now} />
         </Slot>

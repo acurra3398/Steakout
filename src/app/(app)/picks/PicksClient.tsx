@@ -16,17 +16,21 @@ import {
   unrank,
   writeRanks,
 } from "@/components/picks/actions";
+import { AllianceStatus } from "@/components/picks/AllianceStatus";
 import { ListFrame, Panel, StatColumnHeads, statCells } from "@/components/picks/parts";
 import { PickRow, type PickRowData } from "@/components/picks/PickRow";
 import { TeamSheet, type SheetActions } from "@/components/picks/TeamSheet";
+import { useAllianceFollow } from "@/components/picks/useAllianceFollow";
 import { useAddDrag, useReorder } from "@/components/picks/useReorder";
 import { Screen } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
+import { ALLIANCE_BOT } from "@/lib/alliances";
 import { db } from "@/lib/db";
 import { useCurrentEvent, useSettings } from "@/lib/event";
 import { compareMatchKeys, relTime } from "@/lib/format";
 import { useNow } from "@/lib/hooks";
 import { liveNotes } from "@/lib/live-notes";
+import { nexusKeyFor } from "@/lib/nexus/pits-client";
 import type { Note, PickEntry } from "@/lib/model";
 import { bestAvailable, describeAction, pickList } from "@/lib/picks";
 import { useMember } from "@/lib/session";
@@ -88,6 +92,15 @@ export function PicksClient() {
   );
   const members = useLiveQuery(() => db.members.toArray(), []);
   const flash = useRemoteFlash(eventKey, member.id);
+  const follow = useAllianceFollow(eventKey, bundle);
+  const seats = follow.seats;
+  /** Cross off or put back. Putting back a team that's on an alliance keeps the app from crossing it off again. */
+  const togglePicked = useCallback(
+    (team: number, on: boolean) => {
+      if (eventKey) void setMark(eventKey, team, "picked", on, me, { onAlliance: seats.has(team) });
+    },
+    [eventKey, me, seats],
+  );
 
   const lock = eventKey && settings?.picksLock?.eventKey === eventKey ? settings.picksLock : null;
   const canOrder = !lock || isLead;
@@ -161,6 +174,8 @@ export function PicksClient() {
 
     const changed = (e: PickEntry | null) => {
       if (!e?.updatedBy) return null;
+      // The app crossed it off by itself: "Crossed off: picked by alliance 3 · 2 min ago".
+      if (e.updatedBy === ALLIANCE_BOT) return e.lastAction ? `${e.lastAction} · ${relTime(e.updatedAt, now)}` : null;
       const name = e.updatedBy === meId ? "You" : (who.get(e.updatedBy) ?? "Someone");
       return `${name} ${describeAction(e.lastAction)} ${relTime(e.updatedAt, now)}`;
     };
@@ -213,7 +228,7 @@ export function PicksClient() {
         });
       },
       mark(mark, on) {
-        if (eventKey && sheet) void setMark(eventKey, sheet.team, mark, on, me);
+        if (eventKey && sheet) void setMark(eventKey, sheet.team, mark, on, me, { onAlliance: seats.has(sheet.team) });
       },
       async addNote(body) {
         if (eventKey && sheet) await addPickNote(eventKey, sheet.team, body, me);
@@ -224,7 +239,7 @@ export function PicksClient() {
         );
       },
     }),
-    [eventKey, sheet, me],
+    [eventKey, sheet, me, seats],
   );
 
   async function seed(teams: number[]) {
@@ -297,6 +312,8 @@ export function PicksClient() {
         </Panel>
       )}
 
+      <AllianceStatus follow={follow} nexusKey={nexusKeyFor(eventKey, settings)} now={now} />
+
       {addDrag.preview && (
         <div className="pointer-events-none fixed inset-0 z-50">
           {addDrag.preview.line !== null && <div className="absolute inset-x-4 h-1 rounded-full bg-violet-fill lg:left-72" style={{ top: addDrag.preview.line }} />}
@@ -330,7 +347,7 @@ export function PicksClient() {
                 flash={flash.has(row.team)}
                 canOrder={canOrder}
                 onAdd={() => {}}
-                onPicked={() => void setMark(eventKey, row.team, "picked", !row.entry?.picked, me)}
+                onPicked={() => togglePicked(row.team, !row.entry?.picked)}
                 onOpen={(focus) => setSheet({ team: row.team, focus })}
               />
             ))}
@@ -383,7 +400,7 @@ export function PicksClient() {
                 flash={flash.has(row.team)}
                 canOrder={canOrder}
                 onAdd={() => onDrop(row.team, rows.order.at(-1) ?? null)}
-                onPicked={() => void setMark(eventKey, row.team, "picked", !row.entry?.picked, me)}
+                onPicked={() => togglePicked(row.team, !row.entry?.picked)}
                 onOpen={(focus) => setSheet({ team: row.team, focus })}
               />
             ))}

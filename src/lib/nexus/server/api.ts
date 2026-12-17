@@ -36,6 +36,34 @@ export async function fetchNexusEvent(key: string, fetcher: typeof fetch = fetch
   return { ok: true, raw };
 }
 
+export type NexusGet = { ok: true; body: unknown } | { ok: false; notFound: boolean; error: string };
+
+/**
+ * GET another Nexus path for an event, like "/event/2027mnbt/pits". `notFound` is
+ * true on a 404: Nexus has nothing there (no pit map, no alliances yet).
+ */
+export async function nexusGet(path: string, fetcher: typeof fetch = fetch): Promise<NexusGet> {
+  const apiKey = process.env.NEXUS_API_KEY;
+  if (!apiKey) return { ok: false, notFound: false, error: "The server has no Nexus API key yet. Set NEXUS_API_KEY (frc.nexus/api)." };
+  let res: Response;
+  try {
+    res = await fetcher(`${BASE}${path}`, {
+      headers: { "Nexus-Api-Key": apiKey, Accept: "application/json" },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      cache: "no-store",
+    });
+  } catch {
+    return { ok: false, notFound: false, error: "Couldn't reach frc.nexus. Try again in a minute." };
+  }
+  if (res.status === 404) return { ok: false, notFound: true, error: "Nexus has nothing there yet." };
+  if (res.status === 401 || res.status === 403)
+    return { ok: false, notFound: false, error: "Nexus turned down the server's API key. Check NEXUS_API_KEY." };
+  if (!res.ok) return { ok: false, notFound: false, error: `Nexus answered HTTP ${res.status}. Trying again shortly.` };
+  const body: unknown = await res.json().catch(() => undefined);
+  if (body === undefined) return { ok: false, notFound: false, error: "Nexus sent something we couldn't read." };
+  return { ok: true, body };
+}
+
 /** Which pieces the server has. Booleans only. */
 export function nexusSetup(): NexusSetup {
   return {

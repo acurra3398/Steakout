@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Flag, Grid3x3, ListChecks, ScanSearch, UserCheck, Users } from "lucide-react";
+import { CalendarDays, Flag, Grid3x3, ListChecks, ScanSearch, Trophy, UserCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AssignSection, AssignSummary } from "@/components/lead/AssignSection";
@@ -78,6 +78,7 @@ export function LeadClient() {
         {/* Nexus section */}
         <NexusLeadSection />
         <LeadSection id="prescout" title="Pre-scouting" summary="Split teams among scouts" href="/prescout" icon={ScanSearch} hue="lime" />
+        <LeadSection id="scouts" title="Scoreboard" summary="Who scouted what, and accuracy against TBA" href="/scouts" icon={Trophy} hue="brand" />
         <LeadSection id="people" title="People" summary={<PeopleSummary />} icon={Users} hue="violet">
           <PeopleSection />
         </LeadSection>

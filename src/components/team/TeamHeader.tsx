@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PitAddress } from "@/components/pit/parts";
 import { Button } from "@/components/ui/button";
 import { matchLabel, relTime } from "@/lib/format";
 import { nextMatch, stationLabel, stationOf } from "@/lib/schedule";
@@ -23,11 +24,14 @@ export function TeamHeader({
   bundle,
   team,
   stats,
+  pit,
   now,
 }: {
   bundle: EventBundle;
   team: number;
   stats: TeamStats | undefined;
+  /** Pit address from Nexus, when the event has a pit map. */
+  pit?: string | null;
   now: number;
 }) {
   const key = `frc${team}`;
@@ -48,9 +52,12 @@ export function TeamHeader({
             {ranking ? `Rank ${ranking.rank} of ${bundle.rankings.length}` : "Not ranked yet"}
             {rec && <span className="font-semibold text-ink-2"> · {`${rec.wins}-${rec.losses}-${rec.ties}`}</span>}
           </p>
-          <Meta className="mt-0.5">
-            {stats?.played ? `Scouted in ${stats.played} ${stats.played === 1 ? "match" : "matches"}` : "Not scouted yet"}
-          </Meta>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+            {pit && <PitAddress pit={pit} />}
+            <Meta>
+              {stats?.played ? `Scouted in ${stats.played} ${stats.played === 1 ? "match" : "matches"}` : "Not scouted yet"}
+            </Meta>
+          </div>
         </div>
         <Button asChild variant="secondary">
           <Link href={`/compare?t=${team}`}>Compare</Link>

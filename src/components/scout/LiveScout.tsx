@@ -2,7 +2,7 @@
 
 import { ArrowLeftRight, MessageSquarePlus, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FieldMap, type FieldPoint } from "@/components/field/FieldMap";
+import { FieldMap, type FieldMark, type FieldPoint } from "@/components/field/FieldMap";
 import { Button } from "@/components/ui/button";
 import { game } from "@/game";
 import type { ActionDef, Station } from "@/game/types";
@@ -11,6 +11,7 @@ import { HUE, type Hue } from "@/lib/hues";
 import { liveNotes, type LiveNote } from "@/lib/live-notes";
 import type { Report, Tap } from "@/lib/model";
 import { stationLabel } from "@/lib/schedule";
+import { locatedTaps } from "@/lib/stats/shots";
 import { cn } from "@/lib/utils";
 
 const KEYS = "1234567890qwertyuiopasdfghjkl".split("");
@@ -96,6 +97,13 @@ export function LiveScout({
     }
     return c;
   }, [live]);
+
+  // Every located tap so far leaves a small mark where the dot was, so moving the dot
+  // between volleys reads as several spots. Undo takes the mark away with the tap.
+  const marks = useMemo<FieldMark[]>(
+    () => locatedTaps(game, [{ ...report, noShow: false }]).map((s) => ({ x: s.x, y: s.y, tone: s.tone, r: 6.5 })),
+    [report],
+  );
 
   const toggleOn = (code: string) => live.filter((t) => t.c === code).length % 2 === 1;
 
@@ -235,9 +243,14 @@ export function LiveScout({
           alliance={alliance}
           redLeft={redLeft}
           position={position}
+          marks={marks}
           onTap={setPosition}
           className="max-h-[26dvh] rounded-[12px]"
         />
+        {/* Moving the dot is how shots get their spot on the team's shot map. */}
+        <p className="pointer-events-none absolute top-2 left-2 rounded-full bg-card/95 px-3 py-1 text-[12px] font-semibold text-ink shadow-[var(--shadow-float)]">
+          Tap where they are. Each shot marks that spot
+        </p>
         <button
           type="button"
           onClick={onFlip}

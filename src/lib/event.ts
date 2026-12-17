@@ -7,6 +7,7 @@ import { authHeader } from "./supabase";
 import type { EventBundle, TbaVideo, TeamEpa, TeamSeason } from "./tba/types";
 import { tbaVideoFor } from "./video";
 import { DEMO_EVENT } from "./demo";
+import { refreshPits } from "./nexus/pits-client";
 
 /** What the head scout set for everyone. Undefined while loading. */
 export function useSettings(): Settings | null | undefined {
@@ -53,6 +54,8 @@ export async function downloadEvent(
   // Keep our own EPA estimate when Statbotics is down.
   if (!Object.keys(bundle.epa).length && previous) bundle.epa = previous.epa;
   await db.events.put(bundle);
+  // Pit addresses from Nexus ride along, without holding up the download.
+  void refreshPits(eventKey, { force: true });
 
   if (opts.seasons !== false) {
     opts.onStep?.("seasons");

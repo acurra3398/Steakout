@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, type PointerEvent } from "react";
+import { useId, useRef, type MouseEvent, type PointerEvent } from "react";
 import { game } from "@/game";
 import type { FieldElement } from "@/game/types";
 import { cn } from "@/lib/utils";
@@ -13,7 +13,52 @@ export interface FieldPoint {
 }
 
 export interface FieldMark extends FieldPoint {
+  /** score: a made shot. miss: a missed one. neutral: anything else located (a pass). */
   tone: "score" | "miss" | "neutral";
+  /** Size in field units (inches). Default 7. */
+  r?: number;
+}
+
+/** How each kind of mark looks, so legends match the map. Shape and color both differ. */
+export const MARK_COLOR = { score: "var(--color-fuel)", miss: "var(--color-bad)", neutral: "var(--color-ink-3)" } as const;
+
+/** One mark: made shots are dots, misses are crosses, passes are diamonds. */
+function Mark({ x, y, r, tone }: { x: number; y: number; r: number; tone: FieldMark["tone"] }) {
+  if (tone === "miss") {
+    const d = r * 0.9;
+    const path = `M${x - d} ${y - d}L${x + d} ${y + d}M${x + d} ${y - d}L${x - d} ${y + d}`;
+    return (
+      <g style={{ pointerEvents: "none" }}>
+        <path d={path} stroke="#ffffff" strokeWidth={r * 0.85} strokeLinecap="round" opacity={0.9} />
+        <path d={path} stroke={MARK_COLOR.miss} strokeWidth={r * 0.45} strokeLinecap="round" />
+      </g>
+    );
+  }
+  if (tone === "neutral") {
+    const d = r * 1.05;
+    return (
+      <path
+        d={`M${x} ${y - d}L${x + d} ${y}L${x} ${y + d}L${x - d} ${y}Z`}
+        fill={MARK_COLOR.neutral}
+        stroke="#ffffff"
+        strokeWidth={r * 0.3}
+        style={{ pointerEvents: "none" }}
+      />
+    );
+  }
+  return (
+    <circle cx={x} cy={y} r={r} fill={MARK_COLOR.score} fillOpacity={0.85} stroke="var(--color-ink)" strokeOpacity={0.5} strokeWidth={Math.max(1.2, r * 0.2)} style={{ pointerEvents: "none" }} />
+  );
+}
+
+/** A mark on its own, for legends. */
+export function MarkSwatch({ tone, className }: { tone: FieldMark["tone"]; className?: string }) {
+  return (
+    <svg viewBox="-10 -10 20 20" className={cn("size-3.5 shrink-0", className)} aria-hidden>
+      <rect x={-10} y={-10} width={20} height={20} rx={4} fill="var(--color-carpet)" />
+      <Mark x={0} y={0} r={6} tone={tone} />
+    </svg>
+  );
 }
 
 const ALLIANCE = {
@@ -36,6 +81,10 @@ export function FieldMap({
   onTap,
   className,
   labels = true,
+  show,
+  tapMode = "down",
+  label,
+  plain = false,
 }: {
   alliance: "red" | "blue";
   redLeft?: boolean;
@@ -43,7 +92,16 @@ export function FieldMap({
   marks?: FieldMark[];
   onTap?: (p: FieldPoint) => void;
   className?: string;
-  labels?: boolean;
+  /** Name the own side's structures. "goals": only the goals (they sit clear of where robots usually are). */
+  labels?: boolean | "goals";
+  /** Draw only this much of the field from the robot's own wall, 0-1000. Default: all of it. */
+  show?: number;
+  /** down: place the robot as soon as a finger lands (scouting). click: a tap that still lets the page scroll (viewing). */
+  tapMode?: "down" | "click";
+  /** The map's accessible name. */
+  label?: string;
+  /** Draw the simple schematic even when the game has a field image: calmer under lots of marks. */
+  plain?: boolean;
 }) {
   const { length: L, width: W, elements } = game.field;
   const clipId = `field-${useId()}`;
@@ -57,7 +115,7 @@ export function FieldMap({
   const ty = (y: number, h = 0) => (ownLeft ? y : W - y - h);
   const fromPoint = (p: FieldPoint) => ({ x: tx((p.x / 1000) * L), y: ty((p.y / 1000) * W) });
 
-  function tap(e: PointerEvent<SVGSVGElement>) {
+  function tap(e: PointerEvent<SVGSVGElement> | MouseEvent<SVGSVGElement>) {
     if (!onTap || !svg.current) return;
     const pt = svg.current.createSVGPoint();
     pt.x = e.clientX;
@@ -95,20 +153,30 @@ export function FieldMap({
     }
   }
 
-  const labelled = elements.filter((e) => e.side === "own" && ["goal", "structure", "station"].includes(e.kind));
+  const labelled = elements.filter(
+    (e) => e.side === "own" && (labels === "goals" ? e.kind === "goal" : ["goal", "structure", "station"].includes(e.kind)),
+  );
   const robot = position ? fromPoint(position) : null;
+  const shown = show != null && show > 0 && show < 1000 ? (show / 1000) * L : L;
+  const viewX = ownLeft ? 0 : L - shown;
 
   return (
     <svg
       ref={svg}
-      viewBox={`0 0 ${L} ${W}`}
-      className={cn("block w-full touch-none select-none", onTap && "cursor-crosshair", className)}
-      onPointerDown={tap}
-      role={onTap ? "button" : "img"}
-      aria-label={onTap ? "Field map. Tap where the robot is" : "Field map"}
+      viewBox={`${viewX} 0 ${shown} ${W}`}
+      className={cn(
+        "block w-full select-none",
+        tapMode === "down" && "touch-none",
+        onTap && (tapMode === "down" ? "cursor-crosshair" : "cursor-pointer"),
+        className,
+      )}
+      onPointerDown={tapMode === "down" ? tap : undefined}
+      onClick={tapMode === "click" ? tap : undefined}
+      role={onTap && tapMode === "down" ? "button" : "img"}
+      aria-label={label ?? (onTap ? "Field map. Tap where the robot is" : "Field map")}
     >
       <rect x={0} y={0} width={L} height={W} rx={12} fill="var(--color-carpet)" />
-      {game.field.image ? (
+      {game.field.image && !plain ? (
         <>
           <clipPath id={clipId}>
             <rect x={0} y={0} width={L} height={W} rx={12} />
@@ -134,7 +202,7 @@ export function FieldMap({
       {/* Alliance walls */}
       <rect x={0} y={0} width={6} height={W} fill={ALLIANCE[redLeft ? "red" : "blue"].solid} />
       <rect x={L - 6} y={0} width={6} height={W} fill={ALLIANCE[redLeft ? "blue" : "red"].solid} />
-      {labels && !game.field.image &&
+      {labels && (!game.field.image || plain) &&
         labelled.map((e) => {
           const left = tx(e.rect.x, e.rect.w);
           const y = ty(e.rect.y, e.rect.h) + e.rect.h / 2;
@@ -159,21 +227,14 @@ export function FieldMap({
             </text>
           );
         })}
-      {marks?.map((m, i) => {
-        const p = fromPoint(m);
-        return (
-          <circle
-            key={i}
-            cx={p.x}
-            cy={p.y}
-            r={7}
-            fill={m.tone === "score" ? "var(--color-fuel)" : m.tone === "miss" ? "var(--color-bad)" : "var(--color-ink-3)"}
-            stroke="var(--color-ink)"
-            strokeOpacity={0.35}
-            strokeWidth={1.5}
-          />
-        );
-      })}
+      {/* Misses and passes underneath, made shots on top: at one spot, the cross's arms still show around the dot. */}
+      {marks
+        ?.map((m, i) => ({ m, i }))
+        .sort((a, b) => Number(a.m.tone === "score") - Number(b.m.tone === "score") || a.i - b.i)
+        .map(({ m, i }) => {
+          const p = fromPoint(m);
+          return <Mark key={i} x={p.x} y={p.y} r={m.r ?? 7} tone={m.tone} />;
+        })}
       {robot && (
         <g style={{ pointerEvents: "none" }}>
           <circle cx={robot.x} cy={robot.y} r={22} fill={ALLIANCE[alliance].solid} opacity={0.18} />

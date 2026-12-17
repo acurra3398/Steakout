@@ -18,6 +18,7 @@ Steakout is a light, phone-first scouting tool. Give each task a recognizable co
 - Clocks: `useNow(ms)` from `@/lib/hooks` for anything that says "3 min ago" or counts down. Never call `Date.now()` during render.
 - Format: `matchLabel`, `clock`, `timecode`, `pct`, `relTime` from `@/lib/format`.
 - Schedule helpers: `@/lib/schedule`. Videos: `@/lib/video`.
+- Alliance selection: the pick list follows it with `useAllianceFollow` (Nexus first, then TBA, every 10 s while open). A cross-off the app makes has `updatedBy: ALLIANCE_BOT` and a readable `lastAction`; putting back a team that's on an alliance saves `lastAction: "restored"` so no phone crosses it off again. In demo mode, "Run a demo selection" on the pick list plays one out.
 
 ## Components and color
 
@@ -25,7 +26,7 @@ Use `Screen` and `AppShell` to set `data-area`. The header fades from the area's
 
 | Area | Fill | Text on fill |
 | --- | --- | --- |
-| Home, More and clip controls | Blue `#1d4ed8` | White |
+| Home, More, Scoreboard and clip controls | Blue `#1d4ed8` | White |
 | Scout | Pink `#d01a63` | White |
 | Teams and Compare | Cyan `#0e7490` | White |
 | Pick list | Violet `#6d28d9` | White |
@@ -39,6 +40,9 @@ Use `Screen` and `AppShell` to set `data-area`. The header fades from the area's
 - Use `HUE` in `src/lib/hues.ts` for runtime choices. Alliance red and blue belong to stations and the field. Keep the station label visible. Use `good`, `warn` and `bad` for trust and status.
 - Use white `bg-card` on cool `bg-page`. Use `bg-raised` and `bg-sunken` for secondary surfaces, `border-line` for separators and `border-line-strong` for control edges. Use `text-ink` for primary copy, `text-ink-2` for supporting text and `text-ink-3` for metadata.
 - Use `Wordmark` in the shell and on Welcome, and Lucide icons for actions. Use `FieldMap` for position input and `FormFieldInput` for game fields.
+- Located taps (shots, misses, passes) draw as `FieldMap` marks: made shots are fuel-yellow dots, misses red crosses, passes grey diamonds. Legends use `MarkSwatch`. Viewing maps pass `plain`, `show` (how much of the field from the own wall) and `tapMode="click"` so the page still scrolls; `ShotMapCard` turns a tap into the nearest clip.
+- Show a pit address as `PitAddress` ("Pit A12", pit orange). Read addresses with `usePits(eventKey)`; pit pages pass `{ refresh: true }`. No pit map on Nexus means no pill.
+- Anything shown from FRC Nexus carries a `NexusLink`.
 - Pair `TrustDot` with evidence. Use the purple `Clip` timecode button to play a moment. For live notes use `NoteClips`. Keep the text visible when video is unavailable.
 - Store live notes as `{ t, body }` in `report.fields.liveNotes`. Capture tenths from Start when the scout taps Note. Read through `liveNotes` or `noteMoments` to include clock corrections. Replay captions follow the player clock relative to the video's match start.
 

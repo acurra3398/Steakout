@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { Screen } from "@/components/shell/AppShell";
 import { AddTeam, CompareHeader, CompareSection, type CompareLine } from "@/components/team/CompareGrid";
 import { betterMarks, formatNumber, metricView, parseTeams, primaryValue, plural, typicalTimes } from "@/components/team/metric-view";
+import { ShotMapMini, shownLength, teamShots } from "@/components/team/ShotMapCard";
 import { Loading, NoEventData } from "@/components/team/states";
 import { teamRows, type TeamRow } from "@/components/team/teams-list";
 import { game } from "@/game";
@@ -105,6 +106,9 @@ function CompareBody({
     });
   })();
 
+  const shots = rows.map((r) => teamShots(game, r.stats));
+  const show = shownLength(shots.flat());
+
   return (
     <div className="mx-auto max-w-4xl">
       {rows.length > 0 && <CompareHeader rows={rows} onRemove={(t) => onChange(teams.filter((x) => x !== t))} />}
@@ -121,6 +125,22 @@ function CompareBody({
         <>
           <CompareSection title="Event" lines={event} />
           <CompareSection title="What we scouted" lines={scouted} />
+          {shots.some((s) => s.length > 0) && (
+            <section className="mt-6" aria-label="Shot maps">
+              <h2 className="flex items-center gap-2 text-[20px] leading-7 font-extrabold">
+                <span aria-hidden className="h-5 w-1.5 rounded-full bg-area" />
+                Shot maps
+              </h2>
+              <div className={rows.length === 3 ? "mt-3 grid grid-cols-3 gap-2" : "mt-3 grid grid-cols-2 gap-2"}>
+                {shots.map((list, i) => (
+                  <ShotMapMini key={rows[i].team} shots={list} show={show} />
+                ))}
+              </div>
+              <p className="mt-2 text-[13px] text-ink-3">
+                Every match, alliance wall on the left. Open a team for clips and the auto and teleop split.
+              </p>
+            </section>
+          )}
         </>
       )}
     </div>

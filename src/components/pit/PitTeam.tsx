@@ -14,7 +14,8 @@ import type { Member } from "@/lib/model";
 import { latestPit } from "@/lib/stats";
 import { save } from "@/lib/sync";
 import type { EventBundle } from "@/lib/tba/types";
-import { Card, CardTitle } from "./parts";
+import { usePits } from "@/lib/nexus/use-pits";
+import { Card, CardTitle, PitAddress } from "./parts";
 import { answeredCount, cleanFields, OUR_TEAM, pitReportId, sectionsOf } from "./pit";
 import { PitPhotos } from "./PitPhotos";
 
@@ -60,6 +61,7 @@ export function PitTeam({
   isLead: boolean;
 }) {
   const now = useNow();
+  const pitAddress = usePits(eventKey, { refresh: true }).get(team);
   const reports = useLiveQuery(() => db.pit.where("eventKey").equals(eventKey).toArray(), [eventKey]);
   const latestByTeam = useMemo(() => (reports ? latestPit(reports) : null), [reports]);
   const latest = latestByTeam ? (latestByTeam.get(team) ?? null) : undefined;
@@ -122,9 +124,12 @@ export function PitTeam({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <p className="tabular text-[13px] text-ink-3" aria-live="polite">
-          {status}
-        </p>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          {pitAddress && <PitAddress pit={pitAddress} className="h-7 px-3 text-[13px]" />}
+          <p className="tabular text-[13px] text-ink-3" aria-live="polite">
+            {status}
+          </p>
+        </div>
         <Link href={`/team?n=${team}`} className="inline-flex h-11 items-center text-[14px] text-ink-2 underline-offset-4 hover:underline">
           Team page
         </Link>

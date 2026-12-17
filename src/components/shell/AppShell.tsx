@@ -10,6 +10,7 @@ import {
   QrCode,
   ScanSearch,
   Settings,
+  Trophy,
   Users,
   Wrench,
   type LucideIcon,
@@ -50,6 +51,7 @@ const NAV: NavItem[] = [
   { href: "/prescout", label: "Pre-scout", icon: ScanSearch, area: "prescout" },
   { href: "/lead", label: "Head scout", icon: ClipboardList, area: "lead", lead: true },
   { href: "/scan", label: "Scan codes", icon: QrCode, area: "lead", lead: true },
+  { href: "/scouts", label: "Scoreboard", icon: Trophy, area: "more" },
 ];
 
 /** Which area a path belongs to. Team pages and compare are part of Teams. */

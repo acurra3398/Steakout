@@ -22,7 +22,7 @@ export const NOT_RANKED = "";
  * list can say "Priya moved this 2 min ago". Stored as plain text so a newer app
  * can add verbs without older phones rejecting the row.
  */
-export type PickAction = "moved" | "added" | "removed" | "seeded" | "dnp" | "undnp" | "picked" | "unpicked";
+export type PickAction = "moved" | "added" | "removed" | "seeded" | "dnp" | "undnp" | "picked" | "unpicked" | "restored";
 
 export interface Ranked {
   team: number;
@@ -157,6 +157,7 @@ export function describeAction(action: string | null | undefined): string {
     case "picked":
       return "crossed this off";
     case "unpicked":
+    case "restored":
       return "put this back";
     default:
       return "changed this";

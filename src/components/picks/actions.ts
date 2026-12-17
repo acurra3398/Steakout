@@ -6,6 +6,7 @@
  * another phone. Then it pushes right away (pushNow) so other screens see it in
  * about a second, and the sync loop covers anything that didn't go.
  */
+import { ALLIANCE_BOT, RESTORED, type CrossOff } from "@/lib/alliances";
 import { db, saveLocal } from "@/lib/db";
 import { newId, pickId, type Member, type Note, type PickEntry, type Settings } from "@/lib/model";
 import {
@@ -112,11 +113,50 @@ export async function unrank(eventKey: string, team: number, me: Me): Promise<st
   return row.rank;
 }
 
-export async function setMark(eventKey: string, team: number, mark: "dnp" | "picked", on: boolean, me: Me) {
+/**
+ * Cross off or put back, mark or clear do not pick. Putting back a team that's on
+ * an alliance (or that the app crossed off by itself) saves "restored", so no
+ * phone crosses it off automatically again.
+ */
+export async function setMark(
+  eventKey: string,
+  team: number,
+  mark: "dnp" | "picked",
+  on: boolean,
+  me: Me,
+  opts: { onAlliance?: boolean } = {},
+) {
   const row = await rowFor(eventKey, team);
   if (row[mark] === on) return;
-  const action: PickAction = mark === "dnp" ? (on ? "dnp" : "undnp") : on ? "picked" : "unpicked";
+  const restored = mark === "picked" && !on && (opts.onAlliance || row.updatedBy === ALLIANCE_BOT);
+  const action: PickAction =
+    mark === "dnp" ? (on ? "dnp" : "undnp") : on ? "picked" : restored ? "restored" : "unpicked";
   await saveRows([{ ...row, [mark]: on, updatedBy: me.id, lastAction: action }]);
+}
+
+/**
+ * Cross off teams that went onto an alliance, as the app rather than a person.
+ * Reads each row fresh and skips any that someone crossed off meanwhile.
+ */
+export async function crossOffForAlliances(eventKey: string, crosses: CrossOff[]) {
+  const rows: PickEntry[] = [];
+  for (const c of crosses) {
+    const row = await rowFor(eventKey, c.team);
+    if (row.picked || row.lastAction === RESTORED) continue;
+    rows.push({ ...row, picked: true, updatedBy: ALLIANCE_BOT, lastAction: c.lastAction });
+  }
+  await saveRows(rows);
+  return rows.length;
+}
+
+/** Demo only: put back every team the app crossed off, so a demo selection can run again. */
+export async function clearAllianceCrossOffs(eventKey: string) {
+  const rows = await db.picks.where("eventKey").equals(eventKey).toArray();
+  await saveRows(
+    rows
+      .filter((r) => r.updatedBy === ALLIANCE_BOT && r.picked)
+      .map((r) => ({ ...clean(r), picked: false, lastAction: null })),
+  );
 }
 
 export async function addPickNote(eventKey: string, team: number, body: string, me: Me) {

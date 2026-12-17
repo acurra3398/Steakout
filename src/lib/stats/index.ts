@@ -47,3 +47,4 @@ export * from "./corrections";
 export * from "./tba-checks";
 export * from "./team";
 export * from "./trust";
+export * from "./shots";
