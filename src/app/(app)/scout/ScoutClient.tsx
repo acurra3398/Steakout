@@ -180,7 +180,7 @@ export function ScoutClient() {
     }
   }
 
-  function updateDraft(changes: { taps: Tap[] } | { fields: Report["fields"] }) {
+  function updateDraft(changes: { taps: Tap[] } | { fields: Report["fields"] } | { startedAt: number }) {
     if (!report) return;
     const next = { ...report, ...changes };
     setReport(next);
@@ -226,6 +226,7 @@ export function ScoutClient() {
         onFlip={() => setRedLeft(!redLeft)}
         onTaps={(taps) => updateDraft({ taps })}
         onNotes={setNotes}
+        onRetime={(startedAt) => updateDraft({ startedAt })}
         onDone={() => setStage("post")}
       />
     );

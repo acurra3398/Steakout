@@ -50,6 +50,7 @@ export function LiveScout({
   onFlip,
   onTaps,
   onNotes,
+  onRetime,
   onDone,
 }: {
   report: Report;
@@ -58,6 +59,8 @@ export function LiveScout({
   onFlip: () => void;
   onTaps: (taps: Tap[]) => void;
   onNotes: (notes: LiveNote[]) => void;
+  /** Move the match clock by changing when the match started. Taps keep their own times. */
+  onRetime: (startedAt: number) => void;
   onDone: () => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
@@ -104,6 +107,21 @@ export function LiveScout({
     () => locatedTaps(game, [{ ...report, noShow: false }]).map((s) => ({ x: s.x, y: s.y, tone: s.tone, r: 6.5 })),
     [report],
   );
+
+  // If auto ended early or Start was tapped late, the scout can jump the clock to the end of
+  // auto. Later taps then count as teleop, and clips line up better. Undo for a few seconds.
+  const firstPhase = game.phases[0];
+  const [retimed, setRetimed] = useState<{ prev: number; until: number } | null>(null);
+  const canUndoRetime = retimed != null && now < retimed.until;
+  function teleopNow() {
+    setRetimed({ prev: report.startedAt, until: Date.now() + 6000 });
+    onRetime(Date.now() - firstPhase.end * 1000);
+  }
+  function backToAuto() {
+    if (!retimed) return;
+    onRetime(retimed.prev);
+    setRetimed(null);
+  }
 
   const toggleOn = (code: string) => live.filter((t) => t.c === code).length % 2 === 1;
 
@@ -200,6 +218,24 @@ export function LiveScout({
           <p className={cn("mt-1 text-[12px] font-semibold", over ? "text-ink-3" : alliance === "red" ? "text-red-ink" : "text-blue-ink")}>
             {over ? "Match over" : phase.label}
           </p>
+          {!over && phase.id === firstPhase.id && (
+            <button
+              type="button"
+              onClick={teleopNow}
+              className="mt-1 h-11 rounded-full border border-line-strong bg-card px-3 text-[13px] font-semibold text-ink active:scale-[0.97]"
+            >
+              Teleop now
+            </button>
+          )}
+          {canUndoRetime && phase.id !== firstPhase.id && (
+            <button
+              type="button"
+              onClick={backToAuto}
+              className="mt-1 h-11 rounded-full px-3 text-[13px] font-semibold text-ink-2 underline underline-offset-4"
+            >
+              Back to auto
+            </button>
+          )}
         </div>
       </header>
       <div className={cn("mx-4 h-1.5 overflow-hidden rounded-full", alliance === "red" ? "bg-red-soft" : "bg-blue-soft")}>
