@@ -48,3 +48,6 @@ public/swe-worker*
 
 # Design mockups for review, not shipped
 public/directions.html
+
+# Personal tool config
+.mcp.json

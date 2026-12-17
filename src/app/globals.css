@@ -5,7 +5,7 @@
 /*
  * Steakout design tokens. Direction: game day. Light, bright and colorful.
  *
- * - Brand blue is the app's own color: primary buttons, the timecode chips (the signature)
+ * - Brand purple is the app's own color: primary buttons, the timecode chips (the signature)
  *   and Scout.
  * - Every area has its own hue, used for its nav icon, its page header tint and its primary
  *   actions: Scout pink, Teams cyan, Pick list violet, Pit orange, Pre-scout lime, Head scout gold.
@@ -38,12 +38,12 @@
   --color-line: rgb(20 23 38 / 0.08);
   --color-line-strong: rgb(20 23 38 / 0.17);
 
-  /* Brand blue: primary actions, timecode chips */
-  --color-brand: #2563eb;
-  --color-brand-fill: #1d4ed8;
-  --color-brand-ink: #1e40af;
-  --color-brand-soft: #e5efff;
-  --color-brand-line: #adccff;
+  /* Brand purple: primary actions, timecode chips. Never blue or red, so it can't be read as an alliance. */
+  --color-brand: #7c3aed;
+  --color-brand-fill: #6d28d9;
+  --color-brand-ink: #5b21b6;
+  --color-brand-soft: #efe9ff;
+  --color-brand-line: #cfc0fb;
 
   /* Teams: cyan */
   --color-cyan: #0891b2;
@@ -118,7 +118,7 @@
   --shadow-pressed: inset 0 -1px 0 rgb(0 0 0 / 0.14);
 }
 
-/* The current area's hue. Brand blue unless a page says otherwise. */
+/* The current area's hue. Brand purple unless a page says otherwise. */
 :root,
 [data-area="home"],
 [data-area="more"] {
@@ -177,7 +177,7 @@
   --area-line: var(--color-gold-line);
   --area-on: var(--color-ink);
 }
-/* Home and More are neutral in the nav; their pages use brand blue. */
+/* Home and More are neutral in the nav; their pages use brand purple. */
 [data-area="neutral"] {
   --area: var(--color-ink-2);
   --area-fill: var(--color-ink);

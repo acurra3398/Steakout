@@ -38,15 +38,15 @@ export const HUE: Record<Hue, HueClasses> = {
 };
 
 /**
- * A metric's color, from what it measures: auto cyan, end game violet, points gold,
- * things you want fewer of orange, everything else (teleop scoring) brand pink.
+ * A metric's color, from what it measures: auto cyan, end game lime, points gold,
+ * things you want fewer of orange, everything else (teleop scoring) brand purple.
  * Works from the id and label so a new game config gets sensible colors for free.
  */
 export function metricHue(def: { id: string; label: string; higherIsBetter?: boolean }): Hue {
   const s = `${def.id} ${def.label}`.toLowerCase();
   if (def.higherIsBetter === false || /break|miss|fail|foul/.test(s)) return "orange";
   if (/auto/.test(s)) return "cyan";
-  if (/end|climb|tower|park/.test(s)) return "violet";
+  if (/end|climb|tower|park/.test(s)) return "lime";
   if (/point|score|total/.test(s)) return "gold";
   return "brand";
 }
