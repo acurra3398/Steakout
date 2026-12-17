@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { InstallSheet } from "./InstallPrompt";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { NexusBanner } from "@/components/nexus/NexusBanner";
@@ -215,6 +216,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <TabBar />
       </div>
+      <InstallSheet />
     </ReceiptsProvider>
   );
 }

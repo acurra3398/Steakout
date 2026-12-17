@@ -1,8 +1,7 @@
 "use client";
 
-import { Share, SquarePlus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Timecode, TrustDot } from "@/components/receipts/Timecode";
 import { Wordmark } from "@/components/shell/Wordmark";
 import { Button } from "@/components/ui/button";
@@ -12,28 +11,7 @@ import { mergeRemote } from "@/lib/db";
 import { useMe } from "@/lib/session";
 import { emailAuth, joinWithSlack, signInWithCode, signInWithSlack, signOut } from "@/lib/supabase";
 import { requestSync } from "@/lib/sync";
-
-type Platform = "ios" | "android" | "desktop";
-
-type Env = { platform: Platform; standalone: boolean };
-let cachedEnv: Env | null = null;
-const noSubscribe = () => () => {};
-
-function detect(): Env {
-  if (cachedEnv) return cachedEnv;
-  const ua = navigator.userAgent;
-  const ios = /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
-  const android = /Android/.test(ua);
-  const standalone =
-    window.matchMedia("(display-mode: standalone)").matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  cachedEnv = { platform: ios ? "ios" : android ? "android" : "desktop", standalone };
-  return cachedEnv;
-}
-
-interface InstallPromptEvent extends Event {
-  prompt(): Promise<void>;
-}
+import { InstallSteps, useDeviceEnv, useInstallEvent } from "@/components/shell/InstallPrompt";
 
 /** A real stat card, as the team page shows it: the number, its trust, and the clips behind it. */
 function Preview() {
@@ -62,10 +40,9 @@ function Preview() {
 export function WelcomeClient() {
   const me = useMe();
   const router = useRouter();
-  // Device facts never change while the page is open; read them without an effect.
-  const env = useSyncExternalStore(noSubscribe, detect, () => null);
+  const env = useDeviceEnv();
   const [skipInstall, setSkipInstall] = useState(false);
-  const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
+  const installEvent = useInstallEvent();
   // Check provider availability before leaving Steakout.
   const slackOn = process.env.NEXT_PUBLIC_SLACK_SIGNIN !== "0";
   const [mode, setMode] = useState<"signin" | "signup">("signin");
@@ -78,15 +55,6 @@ export function WelcomeClient() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const joining = useRef(false);
-
-  useEffect(() => {
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      setInstallEvent(e as InstallPromptEvent);
-    };
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
-  }, []);
 
   // Already on the team: go in.
   useEffect(() => {
@@ -190,39 +158,7 @@ export function WelcomeClient() {
                 Steakout keeps your scouting on your phone, and Safari keeps a separate copy from the home-screen app. Add
                 it first, then sign in from there.
               </p>
-              {env.platform === "ios" ? (
-                <ol className="mt-4 space-y-3 text-[15px]">
-                  <li className="flex items-center gap-3">
-                    <span className="tabular flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[13px] font-semibold text-brand-ink">
-                      1
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      Tap <Share className="size-[18px] text-ink-2" strokeWidth={1.5} aria-label="Share" /> in Safari&rsquo;s
-                      toolbar
-                    </span>
-                  </li>
-                  <li className="flex items-center gap-3">
-                    <span className="tabular flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[13px] font-semibold text-brand-ink">
-                      2
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      Choose <SquarePlus className="size-[18px] text-ink-2" strokeWidth={1.5} /> Add to Home Screen
-                    </span>
-                  </li>
-                  <li className="flex items-center gap-3">
-                    <span className="tabular flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[13px] font-semibold text-brand-ink">
-                      3
-                    </span>
-                    Open Steakout from your home screen
-                  </li>
-                </ol>
-              ) : installEvent ? (
-                <Button className="mt-4 w-full" size="lg" onClick={() => void installEvent.prompt()}>
-                  Install Steakout
-                </Button>
-              ) : (
-                <p className="mt-4 text-[15px]">Open your browser menu and choose Install app or Add to Home screen.</p>
-              )}
+              <InstallSteps env={env} installEvent={installEvent} />
               <button
                 type="button"
                 className="mt-3 min-h-11 text-[14px] font-semibold text-brand-ink underline underline-offset-4"
