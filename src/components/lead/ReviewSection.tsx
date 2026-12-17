@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { game } from "@/game";
@@ -42,15 +43,14 @@ function ItemRow({ item, scout }: { item: ReviewItem; scout: string | null }) {
   const r = item.report;
   return (
     <li>
-      <Link href={reviewHref({ report: r.id, scout })} className="flex min-h-16 items-center gap-3 px-5 py-3 transition-colors hover:bg-raised">
+      <Link href={reviewHref({ report: r.id, scout })} className="flex min-h-16 items-center gap-3 px-5 py-3 transition-colors hover:bg-area-soft/50">
         <span className="min-w-0 flex-1">
           <span className="tabular block text-[15px]">
-            <span className="font-mono">{matchLabel(r.matchKey)}</span> · <span className="font-medium">{r.team}</span>{" "}
-            <span className="text-ink-3">
-              {stationLabel(r.station)} · {r.scoutName}
-            </span>
+            <span className="font-mono font-semibold">{matchLabel(r.matchKey)}</span> · <span className="figure">{r.team}</span>{" "}
+            <span className={cn("font-semibold", r.station.startsWith("red") ? "text-red-ink" : "text-blue-ink")}>{stationLabel(r.station)}</span>
+            <span className="text-ink-3"> · {r.scoutName}</span>
           </span>
-          <span className="block text-[13px] text-ink-2">
+          <span className="block text-[13px] font-medium text-orange-ink">
             {item.reasons[0].text}
             {item.reasons.length > 1 && <span className="text-ink-3"> · {item.reasons.length - 1} more</span>}
           </span>
@@ -60,7 +60,7 @@ function ItemRow({ item, scout }: { item: ReviewItem; scout: string | null }) {
             </span>
           )}
         </span>
-        <ChevronRight className="size-[18px] shrink-0 text-ink-3" strokeWidth={1.5} />
+        <ChevronRight className="size-5 shrink-0 text-area" strokeWidth={2} />
       </Link>
     </li>
   );
@@ -195,7 +195,7 @@ export function ReviewSection({ scout }: { scout: string | null }) {
             <ul className="divide-y divide-line border-t border-line">
               {accuracy.map((a) => (
                 <li key={a.scoutId}>
-                  <Link href={reviewHref({ scout: a.scoutId })} className="flex min-h-16 items-center gap-3 px-5 py-3 transition-colors hover:bg-raised">
+                  <Link href={reviewHref({ scout: a.scoutId })} className="flex min-h-16 items-center gap-3 px-5 py-3 transition-colors hover:bg-area-soft/50">
                     <span className="min-w-0 flex-1">
                       <span className="block text-[15px]">{a.scoutName}</span>
                       <span className="tabular block text-[13px] text-ink-2">
@@ -207,7 +207,7 @@ export function ReviewSection({ scout }: { scout: string | null }) {
                       </span>
                     </span>
                     <span className="tabular shrink-0 font-mono text-[17px]">{pct(a.rate)}</span>
-                    <ChevronRight className="size-[18px] shrink-0 text-ink-3" strokeWidth={1.5} />
+                    <ChevronRight className="size-5 shrink-0 text-area" strokeWidth={2} />
                   </Link>
                 </li>
               ))}

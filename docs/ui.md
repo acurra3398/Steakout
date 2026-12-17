@@ -33,6 +33,9 @@ Use `Screen` and `AppShell` to set `data-area`. The header fades from the area's
 | Pre-scout | Lime `#8bd11c` | Ink |
 | Head scout and Scan | Gold `#ffc21a` | Ink |
 
+- Metrics get a hue from `metricHue(def)` in `src/lib/hues.ts`: auto cyan, end game violet, points gold, things you want fewer of orange, teleop scoring pink. Metric cards show it as a `HueLabel` pill and a colored `Figure`. Stat tiles (`Stat` with `hue`) are soft tiles with a bold `figure` value: EPA gold, OPR cyan, CCWM violet.
+- Live scouting colors buttons by group: the first group gold, then violet and cyan. Any group whose id contains "problem" is red. Score buttons are solid fills with the press lip, misses are white with red text, neutral actions use the group's soft tint and toggles fill when on.
+- Show a station as `StationChip` (alliance soft pill) when it stands alone, and as `StationText` inside a sentence. Team numbers in lists and titles use `figure`.
 - Use `HUE` in `src/lib/hues.ts` for runtime choices. Alliance red and blue belong to stations and the field. Keep the station label visible. Use `good`, `warn` and `bad` for trust and status.
 - Use white `bg-card` on cool `bg-page`. Use `bg-raised` and `bg-sunken` for secondary surfaces, `border-line` for separators and `border-line-strong` for control edges. Use `text-ink` for primary copy, `text-ink-2` for supporting text and `text-ink-3` for metadata.
 - Use `Wordmark` in the shell and on Welcome, and Lucide icons for actions. Use `FieldMap` for position input and `FormFieldInput` for game fields.

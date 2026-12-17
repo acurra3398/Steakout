@@ -78,19 +78,21 @@ export function PitList({ eventKey, bundle }: { eventKey: string; bundle: EventB
               <li key={t.team_number}>
                 <Link
                   href={`/pit?n=${t.team_number}`}
-                  className="flex min-h-16 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-raised active:bg-raised"
+                  className="flex min-h-16 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-area-soft/50 active:bg-area-soft"
                 >
                   <span className="figure w-16 shrink-0 text-[20px]">{t.team_number}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px]">{t.nickname}</span>
+                    <span className="block truncate text-[15px] font-medium">{t.nickname}</span>
                     <span className={cn("tabular block truncate text-[13px]", report ? "text-ink-2" : "text-ink-3")}>
                       {meta.filter(Boolean).join(" · ")}
                     </span>
                   </span>
                   {report ? (
-                    <Check className="size-[18px] shrink-0 text-good" strokeWidth={2} aria-label="Done" />
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-good-soft text-good-ink">
+                      <Check className="size-4" strokeWidth={2.5} aria-label="Done" />
+                    </span>
                   ) : (
-                    <ChevronRight className="size-[18px] shrink-0 text-ink-3" strokeWidth={1.5} aria-hidden />
+                    <ChevronRight className="size-5 shrink-0 text-area" strokeWidth={2} aria-hidden />
                   )}
                 </Link>
               </li>
