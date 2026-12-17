@@ -200,7 +200,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (me.status === "signed-out" || me.status === "not-joined" || me.status === "unconfigured") {
-      router.replace("/welcome");
+      // Remember where they were going (a shared team link, say) so sign-in returns them there.
+      const here = window.location.pathname + window.location.search;
+      router.replace(here === "/" ? "/welcome" : `/welcome?next=${encodeURIComponent(here)}`);
     }
   }, [me.status, router]);
 

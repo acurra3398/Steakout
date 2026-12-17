@@ -58,7 +58,10 @@ export function WelcomeClient() {
 
   // Already on the team: go in.
   useEffect(() => {
-    if (me.status === "member") router.replace("/");
+    if (me.status !== "member") return;
+    // Back to the page that sent them here; only paths inside the app.
+    const next = new URLSearchParams(window.location.search).get("next");
+    router.replace(next && next.startsWith("/") && !next.startsWith("//") && !next.includes("\\") && !next.startsWith("/welcome") ? next : "/");
   }, [me.status, router]);
 
   // Back from Slack: finish joining.
