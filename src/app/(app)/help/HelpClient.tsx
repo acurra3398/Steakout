@@ -99,7 +99,7 @@ const SECTIONS: { title: string; topics: Topic[] }[] = [
         a: "What a team told us in pit scouting, next to what we actually saw. For example: they said they climb level 3, and we saw it 2 of 7 times, with the clips.",
       },
       {
-        q: "The stats look out of date"',
+        q: "The stats look out of date",
         a: "The line under the page title shows how old they are, like stats 2 hours ago. They update by themselves every few minutes while you have internet, so open the app once you're back online and give it a moment.",
       },
     ],
