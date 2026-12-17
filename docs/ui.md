@@ -4,8 +4,8 @@ Direction: an instant-replay booth. Quiet graphite chrome. Color belongs to the 
 
 ## Pages
 
-- Every signed-in page lives in `src/app/(app)/<route>/page.tsx` and renders `<Screen title=… actions=… back=… wide>` from `@/components/shell/AppShell`. The shell handles the nav, the sync dot and the "stats N min ago" event line.
-- **No dynamic route segments.** Use query params instead (`/team?n=254`, `/compare?t=254,1678`), so one cached page works offline for every team. A page that reads `useSearchParams` puts the client part in `XClient.tsx` and wraps it in `<Suspense>` in `page.tsx` (see `scout/`).
+- Every signed-in page is two files in `src/app/(app)/<route>/`: a server `page.tsx` that sets `metadata`, exports `instant = false` and renders `<Suspense><XClient /></Suspense>`, and a `"use client"` `XClient.tsx` with the UI (copy `teams/page.tsx`). The client renders `<Screen title=… actions=… back=… wide>` from `@/components/shell/AppShell`, which handles the nav, the sync dot and the "stats N min ago" event line.
+- **No dynamic route segments.** Use query params instead (`/team?n=254`, `/compare?t=254,1678`), so one cached page works offline for every team.
 - Full-screen modes, like live scouting, render a `fixed inset-0 z-50` layer over the nav.
 
 ## Data
@@ -14,7 +14,8 @@ Direction: an instant-replay booth. Quiet graphite chrome. Color belongs to the 
 - Write with `save(table, record)` from `@/lib/sync`. It stamps `updatedAt`, marks the record dirty and syncs. Never write to Supabase directly from pages.
 - Soft delete: `save(table, { ...row, deletedAt: Date.now() })`. Filter out `deletedAt` rows when reading.
 - Make ids with `newId()`, `pickId()` or `checkinId()` from `@/lib/model`.
-- Stats: `eventStats({ game, reports, corrections, pit, bundle })` from `@/lib/stats`. Every number carries `evidence: TapRef[]`.
+- Stats: `useEventStats()` from `@/lib/use-stats` gives everything for the current event (per-team `TeamStats` with evidence and trust, `claims`, `tba` checks, `scoutAccuracy`, effective `reports`, and `videos`: the video plan per match key). It recomputes live. Every number carries `evidence: TapRef[]`. `useEventRecords(eventKey)` gives the raw rows (reports, corrections, pit, notes, videos, photos).
+- Clocks: `useNow(ms)` from `@/lib/hooks` for anything that says "3 min ago" or counts down. Never call `Date.now()` during render.
 - Format: `matchLabel`, `clock`, `timecode`, `pct`, `relTime` from `@/lib/format`.
 - Schedule helpers: `@/lib/schedule`. Videos: `@/lib/video`.
 
@@ -56,3 +57,9 @@ Direction: an instant-replay booth. Quiet graphite chrome. Color belongs to the 
 ## Motion
 
 - `transition-colors` or `transition-[transform,opacity]` with `duration-150 ease-[var(--ease-out)]`. A press is `active:scale-[0.97]`. No looping animation, no bounce, no `transition-all`.
+
+## Trying it
+
+- `.env.local` has `NEXT_PUBLIC_DEMO=1`: with no Supabase keys, the app signs you in as a demo head scout and fills Dexie with a made-up event (`2026demo`: 36 teams, 60 quals, 42 played with TBA-style breakdowns, scouting reports, pit claims, notes, assignments). Demo code lives in `src/lib/demo.ts`. Switch users or reset on the More page.
+- A dev server runs at http://localhost:3200. Don't start or stop another one.
+- See a page as an iPhone: `node scripts/shots.mjs <outDir> /teams /team?n=686` (add `--as demo-scout-1` for a scout, `--wide` for a laptop). Look at the PNGs. Fix anything that looks off, and any PAGE ERROR or CONSOLE ERROR it prints.
