@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -11,7 +11,13 @@ import { SYNCED } from "@/lib/model";
  * Runs offline: no Supabase project needed.
  */
 
-const MIGRATION = readFileSync(path.join(__dirname, "migrations/20261216000000_init.sql"), "utf8");
+// Every migration, in file-name order, the way they're run on the real database.
+const MIGRATIONS = path.join(__dirname, "migrations");
+const MIGRATION = readdirSync(MIGRATIONS)
+  .filter((f) => f.endsWith(".sql"))
+  .sort()
+  .map((f) => readFileSync(path.join(MIGRATIONS, f), "utf8"))
+  .join("\n");
 
 const SUPABASE_STUBS = `
   create role anon nologin;
@@ -491,6 +497,9 @@ describe("row-level security", () => {
       "reports",
       "corrections",
       "members",
+      // 20261217001000_scouting_days.sql
+      "scouting_days",
+      "scouting_day_acks",
     ];
     const published = await db.query<{ tablename: string }>(
       "select tablename from pg_publication_tables where pubname = 'supabase_realtime'",

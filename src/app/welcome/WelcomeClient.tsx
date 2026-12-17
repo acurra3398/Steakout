@@ -65,7 +65,9 @@ export function WelcomeClient() {
   const env = useSyncExternalStore(noSubscribe, detect, () => null);
   const [skipInstall, setSkipInstall] = useState(false);
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
-  const [mode, setMode] = useState<"slack" | "code">("slack");
+  // Slack sign-in shows only once the Slack app is set up (SETUP.md).
+  const slackOn = process.env.NEXT_PUBLIC_SLACK_SIGNIN === "1";
+  const [mode, setMode] = useState<"slack" | "code">(slackOn ? "slack" : "code");
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -254,13 +256,15 @@ export function WelcomeClient() {
             <Button type="submit" className="mt-5 w-full" size="lg" disabled={busy}>
               {busy ? "Joining" : "Join"}
             </Button>
-            <button
-              type="button"
-              className="mt-4 text-[14px] text-ink-3 underline underline-offset-4"
-              onClick={() => setMode("slack")}
-            >
-              Use Slack instead
-            </button>
+            {slackOn && (
+              <button
+                type="button"
+                className="mt-4 text-[14px] text-ink-3 underline underline-offset-4"
+                onClick={() => setMode("slack")}
+              >
+                Use Slack instead
+              </button>
+            )}
           </form>
         )}
         {error && <p className="mt-4 text-[14px] text-bad-ink">{error}</p>}

@@ -3,6 +3,7 @@ import type {
   Assignment,
   Checkin,
   Correction,
+  DayAck,
   MatchVideo,
   Member,
   Note,
@@ -11,6 +12,7 @@ import type {
   PitReport,
   PrescoutAssignment,
   Report,
+  ScoutingDay,
   Settings,
   SyncedTable,
 } from "./model";
@@ -21,7 +23,8 @@ export type Local<T> = T & { dirty: 0 | 1 };
 
 export interface PhotoBlob {
   id: string; // same id as the Photo record
-  blob: Blob;
+  /** JPEG bytes. An ArrayBuffer where the browser can't keep Blobs in IndexedDB (Safari private tabs). */
+  blob: Blob | ArrayBuffer;
 }
 
 export interface Meta {
@@ -42,6 +45,8 @@ export class SteakoutDB extends Dexie {
   picks!: EntityTable<Local<PickEntry>, "id">;
   members!: EntityTable<Local<Member>, "id">;
   settings!: EntityTable<Local<Settings>, "id">;
+  days!: EntityTable<Local<ScoutingDay>, "id">;
+  dayAcks!: EntityTable<Local<DayAck>, "id">;
 
   /** Downloaded TBA + EPA data per event. */
   events!: EntityTable<EventBundle, "key">;
@@ -71,6 +76,11 @@ export class SteakoutDB extends Dexie {
       seasons: "[team+year], team",
       photoBlobs: "id",
       meta: "key",
+    });
+    // Scouting days: the head scout's plan per person per event day, and each person's "Got it".
+    this.version(2).stores({
+      days: "id, eventKey, memberId, dirty",
+      dayAcks: "id, eventKey, memberId, dirty",
     });
   }
 

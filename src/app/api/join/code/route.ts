@@ -6,7 +6,9 @@ import {
   joinMember,
   normalizeCode,
   readBody,
+  hashCode,
   readTeamCode,
+  saveTeamCode,
   verifyCode,
 } from "@/lib/server/members";
 
@@ -27,12 +29,17 @@ export const POST = route(async (req) => {
   if (!name) throw new HttpError(400, "Enter your name");
   if (!normalizeCode(body.code)) throw new HttpError(400, "Enter the team code");
 
-  const stored = await readTeamCode();
+  // Before anyone has set a team code, STARTER_TEAM_CODE (server only) lets the
+  // first person in. They become head scout, and the code is saved so it can be changed in the app.
+  const saved = await readTeamCode();
+  const starter = process.env.STARTER_TEAM_CODE?.trim();
+  const stored = saved ?? (starter && starter.length >= 6 ? await hashCode(starter) : null);
   if (!stored) throw new HttpError(409, "A head scout needs to set a team code first");
 
   if (!joinCodeTries.take(user.id)) throw new HttpError(429, "Too many tries. Try again in a few minutes");
   if (!(await verifyCode(body.code, stored))) throw new HttpError(403, "That code didn't work");
 
   const member = await joinMember({ id: user.id, name, via: "code", avatarUrl: null });
+  if (!saved) await saveTeamCode(body.code);
   return Response.json({ member });
 });

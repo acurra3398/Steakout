@@ -52,6 +52,21 @@ The first person to join becomes a head scout. Sign in first yourself, then in *
 
 Scouts should add Steakout to their home screen **before** signing in. On iPhone, Safari and the home-screen app keep separate data, and the welcome screen walks them through it.
 
+## FRC Nexus and alerts
+
+Steakout reads live queuing from [FRC Nexus](https://frc.nexus) and tells each scout when to head to the stands: one alert per shift, about 15 minutes before its first match (the head scout can change that). The same alerts carry the head scout's scouting-day plan. Alerts go to phones by Web Push, and the app shows a banner while it's open. Slack DMs are an optional extra.
+
+1. **Database.** In the Supabase SQL editor, run `supabase/migrations/20261217000500_nexus.sql`, then `supabase/migrations/20261217001000_scouting_days.sql`. Run them before deploying this version: the app syncs the new settings and scouting-day fields, and sync fails without the columns.
+2. **Nexus API key.** Sign in at [frc.nexus/api](https://frc.nexus/api) and copy your API key into `NEXUS_API_KEY`.
+3. **Webhook (recommended).** On the same page, add a live event status webhook with the URL `https://scout686.alexcurrano.dev/api/nexus/webhook`. Copy the token Nexus shows into `NEXUS_WEBHOOK_TOKEN`. With the webhook, alerts go out even when nobody has Steakout open. Without it, they go out while someone has the app open. **Head scout › FRC Nexus and alerts** shows when the last webhook arrived.
+4. **Push keys.** Run `npx web-push generate-vapid-keys` once. Put the public key in `NEXT_PUBLIC_VAPID_PUBLIC_KEY` and the private key in `VAPID_PRIVATE_KEY`. Set `VAPID_SUBJECT` to `mailto:` and an address that push services can contact about problems. Keep the same keys from then on: new keys stop every phone's alerts until they're turned on again.
+5. **Slack DMs (optional).** Skip this unless you want DMs too. In the Steakout Slack app, add the bot scope `chat:write` under **OAuth & Permissions**, turn on **App Home › Messages Tab**, install the app to the workspace, and copy the **Bot User OAuth Token** (`xoxb-…`) into `SLACK_BOT_TOKEN`. Only people who signed in with Slack get DMs.
+6. **Vercel.** Add the variables for Production and Preview. Mark `NEXUS_API_KEY`, `NEXUS_WEBHOOK_TOKEN`, `VAPID_PRIVATE_KEY` and `SLACK_BOT_TOKEN` as sensitive. Redeploy, since the public VAPID key is built into the app.
+
+Then, in **Head scout › FRC Nexus and alerts**: check the Nexus event key (usually the same as TBA's; at events where it isn't, type the frc.nexus one), turn on alerts on your phone, and press **Send me a test alert**.
+
+Everyone turns on alerts from Home. On iPhone, push works only in the home-screen app on iOS 16.4 or later; in Safari, Home explains how to add it.
+
 ## Working on it
 
 ```sh

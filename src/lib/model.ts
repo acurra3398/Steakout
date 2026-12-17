@@ -196,6 +196,8 @@ export const PickEntry = z.object({
   /** Picked by another alliance: crossed off for everyone. */
   picked: z.boolean(),
   updatedBy: z.string().nullable(),
+  /** What updatedBy did last ("moved", "picked"...; see PickAction in lib/picks). Shown as "Priya moved this". */
+  lastAction: z.string().nullable().optional(),
 });
 export type PickEntry = z.infer<typeof PickEntry>;
 
@@ -220,8 +222,51 @@ export const Settings = z.object({
   eventKey: z.string().nullable(),
   eventName: z.string().nullable(),
   updatedBy: z.string().nullable(),
+  /** A head scout froze the pick list's order for alliance selection. Only counts for that event. */
+  picksLock: z
+    .object({ eventKey: z.string(), by: z.string(), name: z.string(), at: z.number() })
+    .nullable()
+    .optional(),
+  /** FRC Nexus shift alerts (push, Slack, the in-app banner). Null means on. */
+  nexusAlerts: z.boolean().nullable().optional(),
+  /** The event's key on frc.nexus when it isn't the same as eventKey. Null: use eventKey. */
+  nexusEventKey: z.string().nullable().optional(),
+  /** Minutes before a shift's first match to tell the scout. Null: 15. */
+  nexusHeadsUpMin: z.number().int().nullable().optional(),
 });
 export type Settings = z.infer<typeof Settings>;
+
+/** What someone does on one event day. */
+export const DayRole = z.enum(["match", "pit", "off"]);
+export type DayRole = z.infer<typeof DayRole>;
+
+/** id: `${eventKey}:${day}:${memberId}`. The head scout's plan for one person on one event day. */
+export const ScoutingDay = z.object({
+  ...base,
+  eventKey: z.string(),
+  /** YYYY-MM-DD, one of the event's days. */
+  day: z.string(),
+  memberId: z.string(),
+  role: DayRole,
+  note: z.string().nullable(),
+  setBy: z.string(),
+});
+export type ScoutingDay = z.infer<typeof ScoutingDay>;
+
+/**
+ * id: `${eventKey}:${day}:${memberId}`. A person tapped "Got it" on their plan for
+ * the day. Its own table, written by that person, so it never overwrites the plan.
+ */
+export const DayAck = z.object({
+  ...base,
+  eventKey: z.string(),
+  day: z.string(),
+  memberId: z.string(),
+  /** The role they saw. If the head scout changes it, the old "Got it" no longer counts. */
+  role: DayRole,
+  seenAt: z.number(),
+});
+export type DayAck = z.infer<typeof DayAck>;
 
 /** Synced tables: Dexie table name -> Supabase table name and schema. */
 export const SYNCED = {
@@ -237,6 +282,8 @@ export const SYNCED = {
   picks: { remote: "pick_entries", schema: PickEntry },
   members: { remote: "members", schema: Member },
   settings: { remote: "settings", schema: Settings },
+  days: { remote: "scouting_days", schema: ScoutingDay },
+  dayAcks: { remote: "scouting_day_acks", schema: DayAck },
 } as const;
 export type SyncedTable = keyof typeof SYNCED;
 
@@ -246,3 +293,5 @@ export const READ_ONLY: SyncedTable[] = ["members"];
 export const newId = () => crypto.randomUUID();
 export const checkinId = (eventKey: string, scoutId: string) => `${eventKey}:${scoutId}`;
 export const pickId = (eventKey: string, team: number) => `${eventKey}:${team}`;
+/** Same id for a person's plan row and their "Got it" on it. */
+export const dayId = (eventKey: string, day: string, memberId: string) => `${eventKey}:${day}:${memberId}`;

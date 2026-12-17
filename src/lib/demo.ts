@@ -9,11 +9,12 @@ import { game } from "@/game";
 import { STATIONS, type Station } from "@/game/types";
 import { db, setMeta, getMeta } from "./db";
 import type { Assignment, Correction, Member, Note, PitReport, Report, Settings, Tap } from "./model";
+import { demoDays } from "./days/demo";
 import { isSupabaseConfigured } from "./supabase";
 import type { EventBundle, TbaMatch, TbaTeam, TeamEpa, TeamSeason } from "./tba/types";
 
 export const DEMO_EVENT = "2026demo";
-const DEMO_VERSION = 1;
+const DEMO_VERSION = 2;
 const USER_KEY = "steakout-demo-user";
 
 export function isDemo(): boolean {
@@ -489,7 +490,8 @@ export async function seedDemo(force = false) {
   }));
   const settings: Settings = { id: "team", eventKey: DEMO_EVENT, eventName: event.name, updatedBy: "demo-lead", updatedAt: now, deletedAt: null };
 
-  const tables = [db.members, db.reports, db.corrections, db.pit, db.notes, db.assignments, db.events, db.seasons, db.settings];
+  const plan = demoDays(DEMO_EVENT, event.start_date, event.end_date, scouts.map((s) => s.id), "demo-lead", now);
+  const tables = [db.members, db.reports, db.corrections, db.pit, db.notes, db.assignments, db.events, db.seasons, db.settings, db.days, db.dayAcks];
   await db.transaction("rw", tables, async () => {
     await Promise.all(tables.map((t) => t.clear()));
     await db.members.bulkPut(members.map((m) => ({ ...m, dirty: 0 as const })));
@@ -501,6 +503,8 @@ export async function seedDemo(force = false) {
     await db.events.put(bundle);
     await db.seasons.bulkPut(seasons);
     await db.settings.put({ ...settings, ...base });
+    await db.days.bulkPut(plan.days.map((x) => ({ ...x, dirty: 0 as const })));
+    await db.dayAcks.bulkPut(plan.acks.map((x) => ({ ...x, dirty: 0 as const })));
   });
   await setMeta("demoSeed", DEMO_VERSION);
 }

@@ -15,6 +15,8 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
+import { NexusBanner } from "@/components/nexus/NexusBanner";
+import { ReceiptsProvider } from "@/components/receipts/ReceiptPlayer";
 import { useBundle, useEventKey } from "@/lib/event";
 import { relTime } from "@/lib/format";
 import { useNow } from "@/lib/hooks";
@@ -154,11 +156,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-dvh">
-      <Sidebar isLead={me.isLead} />
-      <div className="min-w-0 flex-1 pb-[calc(56px+env(safe-area-inset-bottom))] lg:pb-0">{children}</div>
-      <TabBar />
-    </div>
+    <ReceiptsProvider>
+      <div className="flex min-h-dvh">
+        <Sidebar isLead={me.isLead} />
+        <div className="min-w-0 flex-1 pb-[calc(56px+env(safe-area-inset-bottom))] lg:pb-0">
+          {children}
+          <NexusBanner />
+        </div>
+        <TabBar />
+      </div>
+    </ReceiptsProvider>
   );
 }
 

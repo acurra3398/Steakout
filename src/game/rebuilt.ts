@@ -81,7 +81,8 @@ export const rebuilt: GameConfig = {
     { id: "shift4", label: "Shift 4", start: 108, end: 133 },
     { id: "endgame", label: "End game", start: 133, end: 163 },
   ],
-  field: { length: L, width: W, elements: [...ownSide, neutral, ...ownSide.map(mirror)] },
+  field: { length: L, width: W, image: "/fields/rebuilt.jpg",
+    elements: [...ownSide, neutral, ...ownSide.map(mirror)] },
   groups: [
     { id: "score", label: "Fuel" },
     { id: "tower", label: "Tower" },

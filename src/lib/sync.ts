@@ -36,6 +36,8 @@ const EVENT_TABLES: SyncedTable[] = [
   "checkins",
   "videos",
   "picks",
+  "days",
+  "dayAcks",
 ];
 const GLOBAL_TABLES: SyncedTable[] = ["members", "settings"];
 const PUSH_TABLES = (Object.keys(SYNCED) as SyncedTable[]).filter((t) => !READ_ONLY.includes(t));
@@ -102,49 +104,76 @@ export async function refreshPending() {
 
 async function pushPhotos() {
   const sb = getSupabase();
+  let failed: Error | null = null;
   for (const blob of await db.photoBlobs.toArray()) {
     const photo = await db.photos.get(blob.id);
-    if (!photo) {
-      await db.photoBlobs.delete(blob.id);
-      continue;
-    }
-    if (photo.path) {
+    // Gone, deleted before it uploaded, or already uploaded: nothing to send.
+    if (!photo || photo.deletedAt || photo.path) {
       await db.photoBlobs.delete(blob.id);
       continue;
     }
     const path = `${photo.eventKey}/${photo.team}/${photo.id}.jpg`;
     const { error } = await sb.storage.from("photos").upload(path, blob.blob, { contentType: "image/jpeg", upsert: true });
-    if (error) throw new Error(`Photo upload failed: ${error.message}`);
-    await saveLocal("photos", { ...photo, path });
+    if (error) {
+      // Keep going: one stuck photo shouldn't hold back the others.
+      failed ??= new Error(`Photo upload failed: ${error.message}`);
+      continue;
+    }
+    // Read it again: a caption or delete may have landed during the upload.
+    const now = (await db.photos.get(blob.id)) ?? photo;
+    await saveLocal("photos", { ...now, path });
     await db.photoBlobs.delete(blob.id);
   }
+  if (failed) throw failed;
 }
 
 async function push() {
+  for (const table of PUSH_TABLES) await pushTable(table);
+}
+
+/**
+ * Push one table's unsent rows right now, without waiting for the loop's debounce,
+ * a pull that's already running, or photo uploads. For changes people watch live
+ * (the pick list). Safe next to the loop: upserts by id are idempotent, and a row is
+ * only marked sent if it didn't change meanwhile. Does nothing when it can't push
+ * (offline, signed out); the loop tries again and reports errors.
+ */
+export async function pushNow(table: SyncedTable): Promise<void> {
+  if (READ_ONLY.includes(table) || !isSupabaseConfigured()) return;
+  if (typeof navigator !== "undefined" && !navigator.onLine) return;
+  try {
+    const { data } = await getSupabase().auth.getSession();
+    if (!data.session) return;
+    await pushTable(table);
+    await refreshPending();
+  } catch {
+    // Left dirty; the next sync retries it.
+  }
+}
+
+async function pushTable(table: SyncedTable) {
   const sb = getSupabase();
-  for (const table of PUSH_TABLES) {
-    const t = db.table_(table);
-    const dirty = await t.where("dirty").equals(1).toArray();
-    for (let i = 0; i < dirty.length; i += 200) {
-      const batch = dirty.slice(i, i + 200);
-      const { error } = await sb.from(SYNCED[table].remote).upsert(batch.map(toRemote), { onConflict: "id" });
-      if (error) {
-        // Row-level security said no (for example a scout's device holding a head-scout-only row).
-        // Retrying won't help: keep the row on this device, stop pushing it, and remember why.
-        if (error.code === "42501") {
-          const rejected = (await getMeta<string[]>("rejected")) ?? [];
-          await setMeta("rejected", [...rejected, ...batch.map((r) => `${table}:${r.id}`)].slice(-200));
-        } else {
-          throw new Error(`Couldn't upload ${table}: ${error.message}`);
-        }
+  const t = db.table_(table);
+  const dirty = await t.where("dirty").equals(1).toArray();
+  for (let i = 0; i < dirty.length; i += 200) {
+    const batch = dirty.slice(i, i + 200);
+    const { error } = await sb.from(SYNCED[table].remote).upsert(batch.map(toRemote), { onConflict: "id" });
+    if (error) {
+      // Row-level security said no (for example a scout's device holding a head-scout-only row).
+      // Retrying won't help: keep the row on this device, stop pushing it, and remember why.
+      if (error.code === "42501") {
+        const rejected = (await getMeta<string[]>("rejected")) ?? [];
+        await setMeta("rejected", [...rejected, ...batch.map((r) => `${table}:${r.id}`)].slice(-200));
+      } else {
+        throw new Error(`Couldn't upload ${table}: ${error.message}`);
       }
-      await db.transaction("rw", t, async () => {
-        for (const row of batch) {
-          const now = await t.get(row.id);
-          if (now && now.updatedAt === row.updatedAt) await t.update(row.id, { dirty: 0 });
-        }
-      });
     }
+    await db.transaction("rw", t, async () => {
+      for (const row of batch) {
+        const now = await t.get(row.id);
+        if (now && now.updatedAt === row.updatedAt) await t.update(row.id, { dirty: 0 });
+      }
+    });
   }
 }
 
@@ -225,13 +254,16 @@ export async function syncNow(): Promise<void> {
       const { data } = await getSupabase().auth.getSession();
       if (!data.session) return set({ status: "signed-out", live: false });
       set({ status: "syncing", error: null });
-      await pushPhotos();
+      // A photo that won't upload must not hold back reports: push them anyway, then report it.
+      let photoError: unknown = null;
+      await pushPhotos().catch((e: unknown) => (photoError = e));
       await push();
       for (const t of GLOBAL_TABLES) await pullTable(t, null);
       const eventKey = await currentEventKey();
       if (eventKey) for (const t of EVENT_TABLES) await pullTable(t, eventKey);
       subscribe(eventKey);
       await refreshPending();
+      if (photoError) throw photoError;
       set({ status: "idle", lastSyncedAt: Date.now() });
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);

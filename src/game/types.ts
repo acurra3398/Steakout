@@ -72,7 +72,7 @@ export interface FieldMap {
   length: number;
   width: number;
   elements: FieldElement[];
-  /** Optional background image in /public, drawn under the elements. */
+  /** Optional top-down field image in /public, drawn with red on the left. Replaces the drawn elements. */
   image?: string;
 }
 

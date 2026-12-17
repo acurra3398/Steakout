@@ -5,6 +5,9 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
+import { CheckinCard } from "@/components/lead/CheckinCard";
+import { MyDaysCard } from "@/components/days/MyDaysCard";
+import { NexusHome } from "@/components/nexus/NexusHome";
 import { Screen } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
@@ -112,6 +115,8 @@ export function HomeClient() {
   return (
     <Screen title="Up next">
       <div className="space-y-4">
+        <CheckinCard eventKey={eventKey} place="top" />
+        <MyDaysCard />
         {next && nextTbaMatch ? (
           <Card>
             <p className="text-[13px] text-ink-3">Your next match</p>
@@ -182,6 +187,8 @@ export function HomeClient() {
             <ChevronRight className="size-[18px] text-ink-3" strokeWidth={1.5} />
           </Link>
         )}
+        <NexusHome />
+        <CheckinCard eventKey={eventKey} place="bottom" />
       </div>
     </Screen>
   );

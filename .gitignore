@@ -45,3 +45,6 @@ next-env.d.ts
 public/sw.js
 public/sw.js.map
 public/swe-worker*
+
+# Design mockups for review, not shipped
+public/directions.html

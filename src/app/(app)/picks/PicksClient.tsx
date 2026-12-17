@@ -1,11 +1,381 @@
 "use client";
 
+import { liveQuery } from "dexie";
+import { useLiveQuery } from "dexie-react-hooks";
+import { Lock, LockOpen } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import {
+  addPickNote,
+  appendTeams,
+  moveTeam,
+  setMark,
+  setNoteDeleted,
+  setPicksLock,
+  unrank,
+  writeRanks,
+} from "@/components/picks/actions";
+import { ListFrame, Panel, StatColumnHeads, statCells } from "@/components/picks/parts";
+import { PickRow, type PickRowData } from "@/components/picks/PickRow";
+import { TeamSheet, type SheetActions } from "@/components/picks/TeamSheet";
+import { useReorder } from "@/components/picks/useReorder";
 import { Screen } from "@/components/shell/AppShell";
+import { Button } from "@/components/ui/button";
+import { db } from "@/lib/db";
+import { useCurrentEvent, useSettings } from "@/lib/event";
+import { relTime } from "@/lib/format";
+import { useNow } from "@/lib/hooks";
+import type { Note, PickEntry } from "@/lib/model";
+import { bestAvailable, describeAction, pickList } from "@/lib/picks";
+import { useMember } from "@/lib/session";
+import { useEventStats } from "@/lib/use-stats";
+
+const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
+
+/** Teams someone else changed in the last moment, to light up as they arrive. */
+function useRemoteFlash(eventKey: string | null | undefined, meId: string): ReadonlySet<number> {
+  const [flash, setFlash] = useState<ReadonlySet<number>>(new Set());
+  useEffect(() => {
+    if (!eventKey) return;
+    let seen: Map<number, number> | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sub = liveQuery(() => db.picks.where("eventKey").equals(eventKey).toArray()).subscribe((rows) => {
+      const prev = seen;
+      seen = new Map(rows.map((r) => [r.team, r.updatedAt]));
+      if (!prev) return;
+      // From another phone: merged clean from the server, or written by someone else.
+      const changed = rows.filter(
+        (r) => prev.get(r.team) !== r.updatedAt && (r.dirty === 0 || r.updatedBy !== meId),
+      );
+      if (!changed.length) return;
+      setFlash(new Set(changed.map((r) => r.team)));
+      clearTimeout(timer);
+      timer = setTimeout(() => setFlash(new Set()), 1600);
+    });
+    return () => {
+      sub.unsubscribe();
+      clearTimeout(timer);
+    };
+  }, [eventKey, meId]);
+  return flash;
+}
 
 export function PicksClient() {
+  const { member, isLead } = useMember();
+  const meId = member.id;
+  const me = useMemo(() => ({ id: member.id, name: member.name }), [member.id, member.name]);
+  const { eventKey, bundle, loading } = useCurrentEvent();
+  const settings = useSettings();
+  const stats = useEventStats();
+  const now = useNow();
+
+  const entries = useLiveQuery(
+    async () => (eventKey ? await db.picks.where("eventKey").equals(eventKey).toArray() : []),
+    [eventKey],
+  );
+  const notes = useLiveQuery(
+    async () =>
+      eventKey
+        ? await db.notes
+            .where("eventKey")
+            .equals(eventKey)
+            .filter((n) => n.kind === "pick" && !n.deletedAt)
+            .toArray()
+        : [],
+    [eventKey],
+  );
+  const members = useLiveQuery(() => db.members.toArray(), []);
+  const flash = useRemoteFlash(eventKey, member.id);
+
+  const lock = eventKey && settings?.picksLock?.eventKey === eventKey ? settings.picksLock : null;
+  const canOrder = !lock || isLead;
+
+  // A drop shows in its new place at once, before Dexie answers.
+  const [pending, setPending] = useState<{ team: number; after: number | null; base: unknown } | null>(null);
+  const [sheet, setSheet] = useState<{ team: number; focus: "actions" | "notes" } | null>(null);
+  const [said, setSaid] = useState("");
+
+  const list = useMemo(() => {
+    if (!entries) return null;
+    const epa = (t: number) => bundle?.epa[t]?.total ?? null;
+    const teams = bundle?.teams.map((t) => t.team_number) ?? [];
+    const { ranked, unranked } = pickList(entries, teams, (a, b) => (epa(b) ?? -Infinity) - (epa(a) ?? -Infinity) || a - b);
+    return { ranked, unranked, byTeam: new Map(entries.filter((e) => !e.deletedAt).map((e) => [e.team, e])) };
+  }, [entries, bundle]);
+
+  const onDrop = useCallback(
+    (team: number, after: number | null) => {
+      if (!eventKey) return;
+      setPending({ team, after, base: entries });
+      void moveTeam(eventKey, team, { after }, me).then((place) => setSaid(`${team} moved to number ${place}`));
+    },
+    [eventKey, entries, me],
+  );
+  const onKeyMove = useCallback(
+    (team: number, delta: -1 | 1) => {
+      if (!eventKey || !list) return;
+      const i = list.ranked.findIndex((e) => e.team === team);
+      const to = i + delta;
+      if (i === -1 || to < 0 || to >= list.ranked.length) return;
+      void moveTeam(eventKey, team, { index: to }, me).then((place) => setSaid(`${team} moved to number ${place}`));
+    },
+    [eventKey, list, me],
+  );
+  const { rowRef, handleProps, dragging } = useReorder({ onDrop, onKeyMove });
+
+  const rows = useMemo(() => {
+    if (!list) return null;
+    const names = new Map((bundle?.teams ?? []).map((t) => [t.team_number, t.nickname]));
+    const who = new Map((members ?? []).map((m) => [m.id, firstName(m.name)]));
+    const notesBy = new Map<number, Note[]>();
+    for (const n of [...(notes ?? [])].sort((a, b) => b.createdAt - a.createdAt)) {
+      if (n.team == null) continue;
+      notesBy.set(n.team, [...(notesBy.get(n.team) ?? []), n]);
+    }
+    const anyPicked = list.ranked.some((e) => e.picked);
+    const best = anyPicked ? bestAvailable(list.ranked)?.team : undefined;
+
+    let order = list.ranked.map((e) => e.team);
+    if (pending && pending.base === entries) {
+      order = order.filter((t) => t !== pending.team);
+      order.splice(pending.after === null ? 0 : order.indexOf(pending.after) + 1, 0, pending.team);
+    }
+    if (dragging) order = dragging.order;
+
+    const changed = (e: PickEntry | null) => {
+      if (!e?.updatedBy) return null;
+      const name = e.updatedBy === meId ? "You" : (who.get(e.updatedBy) ?? "Someone");
+      return `${name} ${describeAction(e.lastAction)} ${relTime(e.updatedAt, now)}`;
+    };
+    const make = (team: number, position: number | null): PickRowData => {
+      const entry = list.byTeam.get(team) ?? null;
+      const s = stats?.teams.get(team);
+      return {
+        team,
+        name: names.get(team) ?? null,
+        position,
+        entry,
+        cells: statCells(s, bundle?.epa[team]?.total),
+        scouted: (s?.played ?? 0) > 0,
+        notes: notesBy.get(team) ?? [],
+        changed: changed(entry),
+        quiet: entry?.lastAction === "seeded",
+        best: team === best,
+      };
+    };
+    return {
+      order,
+      ranked: order.map((t, i) => make(t, i + 1)),
+      unranked: list.unranked.map((t) => make(t, null)),
+    };
+  }, [list, bundle, members, notes, stats, pending, entries, dragging, meId, now]);
+
+  const open = sheet && rows ? ([...rows.ranked, ...rows.unranked].find((r) => r.team === sheet.team) ?? null) : null;
+
+  const actions: SheetActions = useMemo(
+    () => ({
+      moveTo(index) {
+        if (!eventKey || !sheet) return;
+        const team = sheet.team;
+        void moveTeam(eventKey, team, { index }, me).then((place) => {
+          setSaid(`${team} moved to number ${place}`);
+          toast.success(`${team} is number ${place}`);
+        });
+        setSheet(null);
+      },
+      unrank() {
+        if (!eventKey || !sheet) return;
+        const team = sheet.team;
+        setSheet(null);
+        void unrank(eventKey, team, me).then((old) => {
+          if (!old) return;
+          toast(`${team} taken off the list`, {
+            action: { label: "Undo", onClick: () => void writeRanks(eventKey, [{ team, rank: old }], me, "added") },
+          });
+        });
+      },
+      mark(mark, on) {
+        if (eventKey && sheet) void setMark(eventKey, sheet.team, mark, on, me);
+      },
+      async addNote(body) {
+        if (eventKey && sheet) await addPickNote(eventKey, sheet.team, body, me);
+      },
+      deleteNote(note) {
+        void setNoteDeleted(note.id, true).then(() =>
+          toast("Note deleted", { action: { label: "Undo", onClick: () => void setNoteDeleted(note.id, false) } }),
+        );
+      },
+    }),
+    [eventKey, sheet, me],
+  );
+
+  async function seed(teams: number[]) {
+    if (!eventKey || !teams.length) return;
+    await appendTeams(eventKey, teams, me, "seeded");
+    toast.success(`Ranked ${teams.length} ${teams.length === 1 ? "team" : "teams"} by EPA. Drag to fix the order.`);
+  }
+
+  const lockButton =
+    isLead && eventKey ? (
+      <Button variant="secondary" onClick={() => void setPicksLock(eventKey, me, !lock)} aria-pressed={!!lock}>
+        {lock ? <LockOpen strokeWidth={1.5} aria-hidden /> : <Lock strokeWidth={1.5} aria-hidden />}
+        {lock ? "Unlock" : "Lock"}
+      </Button>
+    ) : null;
+
+  if (loading || entries === undefined || !rows) return <Screen title="Pick list">{null}</Screen>;
+
+  if (!eventKey) {
+    return (
+      <Screen title="Pick list">
+        <Panel>
+          <h2 className="text-[17px] font-medium">No event yet</h2>
+          <p className="mt-1 text-[14px] text-ink-2">
+            {isLead ? "Pick the event first. The pick list is per event." : "A head scout picks the event. Your app follows on its own."}
+          </p>
+          {isLead && (
+            <Button asChild className="mt-4">
+              <Link href="/lead">Pick the event</Link>
+            </Button>
+          )}
+        </Panel>
+      </Screen>
+    );
+  }
+
+  if (!bundle && !rows.ranked.length && !rows.unranked.length) {
+    return (
+      <Screen title="Pick list">
+        <Panel>
+          <h2 className="text-[17px] font-medium">The event isn&rsquo;t on this phone yet</h2>
+          <p className="mt-1 text-[14px] text-ink-2">Download it on Home to get the team list. The pick list fills in after.</p>
+          <Button asChild className="mt-4">
+            <Link href="/">Go to Home</Link>
+          </Button>
+        </Panel>
+      </Screen>
+    );
+  }
+
+  const ranked = rows.ranked;
+  const crossed = ranked.filter((r) => r.entry?.picked).length;
+  const dnp = [...ranked, ...rows.unranked].filter((r) => r.entry?.dnp).length;
+  const lockedBy = lock ? (lock.by === member.id ? "You" : firstName(lock.name)) : null;
+
   return (
-    <Screen title="Pick list">
-      <p className="text-[15px] text-ink-2">Not built yet.</p>
+    <Screen title="Pick list" actions={lockButton} wide>
+      <p aria-live="polite" className="sr-only">
+        {said}
+      </p>
+
+      {lock && (
+        <Panel className="mb-4 flex items-start gap-3 py-4">
+          <Lock className="mt-0.5 size-[18px] shrink-0 text-ink-3" strokeWidth={1.5} aria-hidden />
+          <p className="text-[14px] text-ink-2">
+            {isLead
+              ? `${lockedBy} locked the order ${relTime(lock.at, now)}. Only head scouts can move teams or mark do not pick. Anyone can cross off picked teams.`
+              : `${lockedBy} locked the order for alliance selection. You can still cross off picked teams and add notes.`}
+          </p>
+        </Panel>
+      )}
+
+      {ranked.length > 0 ? (
+        <>
+          <div className="mb-2 flex items-end px-1">
+            <p className="tabular min-w-0 flex-1 text-[13px] text-ink-3">
+              {ranked.length} ranked
+              {crossed ? ` · ${crossed} crossed off` : ""}
+              {dnp ? ` · ${dnp} do not pick` : ""}
+            </p>
+            <StatColumnHeads />
+            {/* Lines the heads up with the columns: the picked box and menu, plus the row's padding. */}
+            <span className="hidden w-[97px] shrink-0 xl:block" />
+          </div>
+          <ListFrame label="Pick list">
+            {ranked.map((row) => (
+              <PickRow
+                key={row.team}
+                row={row}
+                rowRef={rowRef(row.team)}
+                handle={canOrder ? handleProps(row.team, rows.order) : null}
+                draggable={canOrder}
+                dragging={dragging?.team === row.team}
+                flash={flash.has(row.team)}
+                canOrder={canOrder}
+                onAdd={() => {}}
+                onPicked={() => void setMark(eventKey, row.team, "picked", !row.entry?.picked, me)}
+                onOpen={(focus) => setSheet({ team: row.team, focus })}
+              />
+            ))}
+          </ListFrame>
+        </>
+      ) : (
+        <Panel>
+          <h2 className="text-[17px] font-medium">Nobody&rsquo;s ranked yet</h2>
+          {canOrder ? (
+            <>
+              <p className="mt-1 text-[14px] text-ink-2">
+                Start with every team in EPA order, then drag to fix it. Or add teams one at a time below.
+              </p>
+              <Button size="lg" className="mt-4" onClick={() => void seed(rows.unranked.map((r) => r.team))}>
+                Rank by EPA
+              </Button>
+            </>
+          ) : (
+            <p className="mt-1 text-[14px] text-ink-2">The order is locked. A head scout can unlock it.</p>
+          )}
+        </Panel>
+      )}
+
+      {rows.unranked.length > 0 && (
+        <section className="mt-8" aria-label="Not ranked yet">
+          <div className="mb-2 flex items-center gap-3 px-1">
+            <h2 className="min-w-0 flex-1 text-[17px] font-medium">
+              Not ranked yet <span className="tabular text-ink-3">· {rows.unranked.length}</span>
+            </h2>
+            {canOrder && ranked.length > 0 && (
+              <Button variant="secondary" onClick={() => void seed(rows.unranked.map((r) => r.team))}>
+                Add all by EPA
+              </Button>
+            )}
+          </div>
+          <ListFrame label="Not ranked yet">
+            {rows.unranked.map((row) => (
+              <PickRow
+                key={row.team}
+                row={row}
+                rowRef={rowRef(row.team)}
+                handle={null}
+                draggable={false}
+                dragging={false}
+                flash={flash.has(row.team)}
+                canOrder={canOrder}
+                onAdd={() =>
+                  void moveTeam(eventKey, row.team, { index: Number.MAX_SAFE_INTEGER }, me).then((place) =>
+                    setSaid(`${row.team} added at number ${place}`),
+                  )
+                }
+                onPicked={() => void setMark(eventKey, row.team, "picked", !row.entry?.picked, me)}
+                onOpen={(focus) => setSheet({ team: row.team, focus })}
+              />
+            ))}
+          </ListFrame>
+        </section>
+      )}
+
+      <TeamSheet
+        row={open}
+        rankedCount={ranked.length}
+        focus={sheet?.focus ?? "actions"}
+        canOrder={canOrder}
+        lockedBy={lockedBy}
+        meId={member.id}
+        isLead={isLead}
+        now={now}
+        actions={actions}
+        onClose={() => setSheet(null)}
+      />
     </Screen>
   );
 }

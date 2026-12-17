@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type PointerEvent } from "react";
+import { useId, useRef, type PointerEvent } from "react";
 import { game } from "@/game";
 import type { FieldElement } from "@/game/types";
 import { cn } from "@/lib/utils";
@@ -46,6 +46,7 @@ export function FieldMap({
   labels?: boolean;
 }) {
   const { length: L, width: W, elements } = game.field;
+  const clipId = `field-${useId()}`;
   const svg = useRef<SVGSVGElement>(null);
   const other = alliance === "red" ? "blue" : "red";
   const ownLeft = alliance === "red" ? redLeft : !redLeft;
@@ -107,12 +108,33 @@ export function FieldMap({
       aria-label={onTap ? "Field map. Tap where the robot is" : "Field map"}
     >
       <rect x={0} y={0} width={L} height={W} rx={12} fill="var(--color-carpet)" />
-      {elements.filter((e) => e.kind === "zone").map(draw)}
-      {elements.filter((e) => e.kind !== "zone").map(draw)}
+      {game.field.image ? (
+        <>
+          <clipPath id={clipId}>
+            <rect x={0} y={0} width={L} height={W} rx={12} />
+          </clipPath>
+          {/* The image has red on the left; turn it around when red is on the right. */}
+          <image
+            href={game.field.image}
+            x={0}
+            y={0}
+            width={L}
+            height={W}
+            preserveAspectRatio="none"
+            clipPath={`url(#${clipId})`}
+            transform={redLeft ? undefined : `rotate(180 ${L / 2} ${W / 2})`}
+          />
+        </>
+      ) : (
+        <>
+          {elements.filter((e) => e.kind === "zone").map(draw)}
+          {elements.filter((e) => e.kind !== "zone").map(draw)}
+        </>
+      )}
       {/* Alliance walls */}
       <rect x={0} y={0} width={6} height={W} fill={ALLIANCE[redLeft ? "red" : "blue"].solid} />
       <rect x={L - 6} y={0} width={6} height={W} fill={ALLIANCE[redLeft ? "blue" : "red"].solid} />
-      {labels &&
+      {labels && !game.field.image &&
         labelled.map((e) => {
           const left = tx(e.rect.x, e.rect.w);
           const y = ty(e.rect.y, e.rect.h) + e.rect.h / 2;
