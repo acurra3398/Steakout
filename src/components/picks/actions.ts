@@ -116,7 +116,9 @@ export async function unrank(eventKey: string, team: number, me: Me): Promise<st
 /**
  * Cross off or put back, mark or clear do not pick. Putting back a team that's on
  * an alliance (or that the app crossed off by itself) saves "restored", so no
- * phone crosses it off automatically again.
+ * phone crosses it off automatically again. Do not pick also takes the team off the
+ * ranking in the same write; the old rank comes back so an undo can restore its place.
+ * Clearing do not pick leaves it unranked, to be placed again.
  */
 export async function setMark(
   eventKey: string,
@@ -125,13 +127,15 @@ export async function setMark(
   on: boolean,
   me: Me,
   opts: { onAlliance?: boolean } = {},
-) {
+): Promise<string | null> {
   const row = await rowFor(eventKey, team);
-  if (row[mark] === on) return;
+  if (row[mark] === on) return null;
   const restored = mark === "picked" && !on && (opts.onAlliance || row.updatedBy === ALLIANCE_BOT);
   const action: PickAction =
     mark === "dnp" ? (on ? "dnp" : "undnp") : on ? "picked" : restored ? "restored" : "unpicked";
-  await saveRows([{ ...row, [mark]: on, updatedBy: me.id, lastAction: action }]);
+  const dropRank = mark === "dnp" && on && row.rank !== NOT_RANKED;
+  await saveRows([{ ...row, [mark]: on, ...(dropRank ? { rank: NOT_RANKED } : {}), updatedBy: me.id, lastAction: action }]);
+  return dropRank ? row.rank : null;
 }
 
 /**

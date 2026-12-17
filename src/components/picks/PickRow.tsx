@@ -83,6 +83,11 @@ export function PickRow({
           }
           {...handle}
         />
+      ) : dnp ? (
+        // On the do not pick list: no way to rank it from here.
+        <span className="flex w-11 shrink-0 items-center justify-center" aria-hidden>
+          <span className="flex size-8 items-center justify-center rounded-full bg-bad-soft text-[11px] font-bold text-bad-ink">DNP</span>
+        </span>
       ) : (
         <AddButton aria-label={`Add ${team} to the bottom or drag to rank`} disabled={!canOrder} onClick={onAdd} {...handle} />
       )}
@@ -98,7 +103,6 @@ export function PickRow({
             <span className={cn("min-w-0 truncate text-[14px] text-ink-2", picked && "text-ink-3 line-through")}>
               {name ?? ""}
             </span>
-            {dnp && <Badge tone="bad">Do not pick</Badge>}
             {picked && <Badge tone="muted">Picked</Badge>}
             {row.best && <Badge tone="brand">Best left</Badge>}
           </Link>

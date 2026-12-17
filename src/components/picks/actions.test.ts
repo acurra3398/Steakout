@@ -52,6 +52,22 @@ describe("pick list writes", () => {
     expect(await order()).toEqual([254, 1678, 118, 6328]);
   });
 
+  it("do not pick takes a ranked team off the ranking, and its old key puts it back", async () => {
+    const old = await setMark(EVENT, 1678, "dnp", true, sam);
+    expect(await db.picks.get(pickId(EVENT, 1678))).toMatchObject({ rank: "", dnp: true, lastAction: "dnp" });
+    expect(await order()).toEqual([254, 118, 6328]);
+    // Undo: clear it and write the old key back.
+    await setMark(EVENT, 1678, "dnp", false, sam);
+    await writeRanks(EVENT, [{ team: 1678, rank: old! }], sam, "added");
+    expect(await order()).toEqual([254, 1678, 118, 6328]);
+  });
+
+  it("clearing do not pick leaves the team unranked", async () => {
+    await setMark(EVENT, 1678, "dnp", true, sam);
+    expect(await setMark(EVENT, 1678, "dnp", false, sam)).toBeNull();
+    expect(await db.picks.get(pickId(EVENT, 1678))).toMatchObject({ rank: "", dnp: false });
+  });
+
   it("taking a team off returns its key, and writing it back undoes it", async () => {
     const old = await unrank(EVENT, 1678, sam);
     expect(await order()).toEqual([254, 118, 6328]);

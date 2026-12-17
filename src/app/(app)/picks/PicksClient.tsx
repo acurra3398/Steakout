@@ -32,7 +32,7 @@ import { useNow } from "@/lib/hooks";
 import { liveNotes } from "@/lib/live-notes";
 import { nexusKeyFor } from "@/lib/nexus/pits-client";
 import type { Note, PickEntry } from "@/lib/model";
-import { bestAvailable, describeAction, pickList } from "@/lib/picks";
+import { bestAvailable, describeAction, NOT_RANKED, pickList } from "@/lib/picks";
 import { useMember } from "@/lib/session";
 import { useEventStats } from "@/lib/use-stats";
 
@@ -114,7 +114,9 @@ export function PicksClient() {
     if (!entries) return null;
     const epa = (t: number) => bundle?.epa[t]?.total ?? null;
     const teams = bundle?.teams.map((t) => t.team_number) ?? [];
-    const { ranked, unranked } = pickList(entries, teams, (a, b) => (epa(b) ?? -Infinity) - (epa(a) ?? -Infinity) || a - b);
+    // Do not pick teams are never ranked, even if an older phone left a rank on the row.
+    const rankable = entries.map((e) => (e.dnp && e.rank !== NOT_RANKED ? { ...e, rank: NOT_RANKED } : e));
+    const { ranked, unranked } = pickList(rankable, teams, (a, b) => (epa(b) ?? -Infinity) - (epa(a) ?? -Infinity) || a - b);
     return { ranked, unranked, byTeam: new Map(entries.filter((e) => !e.deletedAt).map((e) => [e.team, e])) };
   }, [entries, bundle]);
 
@@ -199,11 +201,12 @@ export function PicksClient() {
     return {
       order,
       ranked: order.map((t, i) => make(t, i + 1)),
-      unranked: list.unranked.filter((t) => !order.includes(t)).map((t) => make(t, null)),
+      unranked: list.unranked.filter((t) => !order.includes(t) && !list.byTeam.get(t)?.dnp).map((t) => make(t, null)),
+      dnp: list.unranked.filter((t) => list.byTeam.get(t)?.dnp).map((t) => make(t, null)),
     };
   }, [list, bundle, members, notes, stats, pending, entries, dragging, meId, now]);
 
-  const open = sheet && rows ? ([...rows.ranked, ...rows.unranked].find((r) => r.team === sheet.team) ?? null) : null;
+  const open = sheet && rows ? ([...rows.ranked, ...rows.unranked, ...rows.dnp].find((r) => r.team === sheet.team) ?? null) : null;
 
   const actions: SheetActions = useMemo(
     () => ({
@@ -228,7 +231,20 @@ export function PicksClient() {
         });
       },
       mark(mark, on) {
-        if (eventKey && sheet) void setMark(eventKey, sheet.team, mark, on, me, { onAlliance: seats.has(sheet.team) });
+        if (!eventKey || !sheet) return;
+        const team = sheet.team;
+        void setMark(eventKey, team, mark, on, me, { onAlliance: seats.has(team) }).then((old) => {
+          if (mark !== "dnp" || !on) return;
+          toast(`${team} moved to do not pick`, {
+            action: {
+              label: "Undo",
+              onClick: () =>
+                void setMark(eventKey, team, "dnp", false, me).then(() => {
+                  if (old) void writeRanks(eventKey, [{ team, rank: old }], me, "added");
+                }),
+            },
+          });
+        });
       },
       async addNote(body) {
         if (eventKey && sheet) await addPickNote(eventKey, sheet.team, body, me);
@@ -292,7 +308,6 @@ export function PicksClient() {
 
   const ranked = rows.ranked;
   const crossed = ranked.filter((r) => r.entry?.picked).length;
-  const dnp = [...ranked, ...rows.unranked].filter((r) => r.entry?.dnp).length;
   const lockedBy = lock ? (lock.by === member.id ? "You" : firstName(lock.name)) : null;
 
   return (
@@ -329,7 +344,6 @@ export function PicksClient() {
             <p className="tabular min-w-0 flex-1 text-[13px] text-ink-3">
               {ranked.length} ranked
               {crossed ? ` · ${crossed} crossed off` : ""}
-              {dnp ? ` · ${dnp} do not pick` : ""}
             </p>
             <StatColumnHeads />
             {/* Lines the heads up with the columns: the picked box and menu, plus the row's padding. */}
@@ -400,6 +414,34 @@ export function PicksClient() {
                 flash={flash.has(row.team)}
                 canOrder={canOrder}
                 onAdd={() => onDrop(row.team, rows.order.at(-1) ?? null)}
+                onPicked={() => togglePicked(row.team, !row.entry?.picked)}
+                onOpen={(focus) => setSheet({ team: row.team, focus })}
+              />
+            ))}
+          </ListFrame>
+        </section>
+      )}
+
+      {rows.dnp.length > 0 && (
+        <section className="mt-8" aria-label="Do not pick">
+          <div className="mb-2 px-1">
+            <h2 className="text-[18px] leading-6 font-bold">
+              Do not pick <span className="tabular text-ink-3">· {rows.dnp.length}</span>
+            </h2>
+            <p className="mt-0.5 text-[13px] text-ink-3">Off the ranking. Open a team and clear do not pick to rank it again.</p>
+          </div>
+          <ListFrame label="Do not pick">
+            {rows.dnp.map((row) => (
+              <PickRow
+                key={row.team}
+                row={row}
+                rowRef={rowRef(row.team)}
+                handle={null}
+                draggable={false}
+                dragging={false}
+                flash={flash.has(row.team)}
+                canOrder={false}
+                onAdd={() => {}}
                 onPicked={() => togglePicked(row.team, !row.entry?.picked)}
                 onOpen={(focus) => setSheet({ team: row.team, focus })}
               />

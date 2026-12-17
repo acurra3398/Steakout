@@ -171,16 +171,20 @@ function SheetBody({
             disabled={!canOrder}
             onClick={() => actions.mark("dnp", !dnp)}
           >
-            {dnp ? "Do not pick" : "Mark do not pick"}
+            {dnp ? "Clear do not pick" : "Mark do not pick"}
           </Button>
         </div>
         <p className="mt-2 text-[13px] text-ink-3">
-          {picked ? "Crossed off for everyone. Tap Picked to put it back." : "Cross off when another alliance picks them."}
+          {dnp
+            ? "On the do not pick list, off the ranking. Clearing it puts the team with the unranked teams."
+            : picked
+              ? "Crossed off for everyone. Tap Picked to put it back."
+              : "Cross off when another alliance picks them. Do not pick takes the team off the ranking."}
         </p>
       </section>
 
       <section className="mt-6" aria-label="Place on the list">
-        {canOrder ? (
+        {dnp ? null : canOrder ? (
           <>
             <div className="grid grid-cols-2 gap-2">
               <Button size="lg" variant="secondary" disabled={position === 1} onClick={() => actions.moveTo(0)}>
