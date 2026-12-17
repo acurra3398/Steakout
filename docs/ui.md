@@ -67,6 +67,8 @@ Use 100–150ms transitions on specific properties. A filled control moves down 
 
 Run the demo with the public Supabase settings blank for that process. Reuse an existing demo server if one is running. Demo data stays in this browser. Switch scouts or reset the event on More.
 
+The demo is Battle o' Baltimore 2026 (src/lib/demo-data/event.json): real teams, schedule, scores, climbs, OPRs and videos, saved from TBA by `TBA_KEY=... node scripts/demo-snapshot.mjs [eventKey]`. Quals after `PLAYED` in src/lib/demo.ts show as upcoming. The scouting reports, pit answers, notes and scouts are made up. Bump `DEMO_VERSION` when the demo changes so browsers reseed.
+
 ```sh
 NEXT_PUBLIC_DEMO=1 NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY= npm run dev -- --port 3200
 node scripts/shots.mjs /tmp/steakout-shots /teams '/team?n=686' /picks

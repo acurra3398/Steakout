@@ -10,7 +10,9 @@ export function DemoPanel({ currentId }: { currentId: string }) {
     <section className="rounded-[var(--radius-card)] border border-dashed border-line-strong bg-card p-5">
       <h2 className="text-[18px] leading-6 font-bold">Demo data</h2>
       <p className="mt-1 text-[14px] text-ink-2">
-        A made-up event so you can try everything before Supabase is set up. Nothing here leaves this device.
+        Battle o&rsquo; Baltimore 2026, partway through quals. The teams, schedule, scores, climbs and match videos are
+        real, from The Blue Alliance. The scouts, their reports, pit answers and notes are made up. Nothing here leaves
+        this device.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         {DEMO_MEMBERS.slice(0, 3).map((m) => (

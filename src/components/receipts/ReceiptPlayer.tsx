@@ -515,7 +515,7 @@ function ReceiptPlayer({ request, onClose }: { request: Request; onClose: () => 
                 <p className="text-[17px] font-medium">No video for {matchLabel(cur.matchKey)} yet</p>
                 <p className="mt-1 text-[14px] text-ink-2">
                   {eventKey === DEMO_EVENT
-                    ? "Demo matches have no footage. At a real event, videos appear automatically from The Blue Alliance."
+                    ? "This match hasn’t been played yet in the demo. Played matches show the real Battle o’ Baltimore video."
                     : lookup?.key !== cur.matchKey
                       ? "Checking The Blue Alliance for match footage…"
                       : lookup.failed

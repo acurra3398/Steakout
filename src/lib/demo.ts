@@ -1,19 +1,23 @@
 /**
- * Demo mode: a made-up event with scouting data, for trying Steakout before
- * Supabase is set up. On only when NEXT_PUBLIC_DEMO=1 and there are no
- * Supabase keys, so it can never mix with real team data.
+ * Demo mode: Battle o' Baltimore 2026 with made-up scouting data, for trying Steakout before
+ * Supabase is set up. On only when NEXT_PUBLIC_DEMO=1 and there are no Supabase keys, so it
+ * can never mix with real team data.
  *
- * Everything here is fiction: invented team numbers, names and results.
+ * Real (saved from TBA by scripts/demo-snapshot.mjs): teams, schedule, scores, climbs, videos,
+ * OPRs. Made up: how each alliance's fuel splits between its robots, every scouting report, pit
+ * answer and note, and the scouts. The event runs under its own key (DEMO_EVENT), so a real
+ * download of the same event never looks like the demo. Quals after PLAYED show as upcoming.
  */
 import { game } from "@/game";
 import { STATIONS, type Station } from "@/game/types";
 import { db, setMeta, getMeta } from "./db";
 import type { Assignment, Correction, Member, Note, PitReport, Report, Settings, Tap } from "./model";
+import { computeEpa } from "./epa";
 import { isSupabaseConfigured } from "./supabase";
 import type { EventBundle, TbaMatch, TbaTeam, TeamEpa, TeamSeason } from "./tba/types";
 
 export const DEMO_EVENT = "2026demo";
-const DEMO_VERSION = 3;
+const DEMO_VERSION = 4;
 const USER_KEY = "steakout-demo-user";
 
 export function isDemo(): boolean {
@@ -73,25 +77,21 @@ function rng(seed: number) {
   };
 }
 
-const NAMES = [
-  "Bolt Brigade", "Gear Goats", "Voltage Vultures", "Iron Orchard", "Circuit Breakers", "Torque Tide",
-  "Sprocket Rockets", "Mech Moose", "Copper Comets", "Byte Bison", "Flux Foxes", "Rivet Raptors",
-  "Static Storm", "Piston Pandas", "Quantum Quokkas", "Servo Sharks", "Pulse Pelicans", "Axle Otters",
-  "Nova Nuts", "Cog Cobras", "Diode Dragons", "Ohm Owls", "Kilowatt Koalas", "Gyro Geckos",
-  "Ampere Ants", "Delta Ducks", "Spark Sparrows", "Magnet Mantas", "Watt Wolves", "Hex Hornets",
-  "Relay Ravens", "Tesla Turtles", "Lumen Lynx", "Vector Vipers", "Coil Coyotes",
-];
+interface Snapshot {
+  source: string;
+  event: EventBundle["event"];
+  teams: TbaTeam[];
+  matches: TbaMatch[];
+  oprs: { oprs: Record<string, number>; dprs: Record<string, number>; ccwms: Record<string, number> };
+}
 
-interface Robot {
-  team: number;
+/** What a team tends to do, worked out from its matches: drives pit claims and ratings. */
+interface Profile {
   autoFuel: number;
   teleopFuel: number;
   passes: number;
-  autoClimb: number; // chance
-  climb: [number, number, number, number]; // chance of ending at 0..3
-  climbFail: number; // chance an attempt fails
-  breakdown: number;
-  defense: number;
+  autoClimb: number; // rate
+  best: number; // best climb level
 }
 
 interface Truth {
@@ -108,136 +108,97 @@ interface Truth {
   noShow: boolean;
 }
 
-const MATCH_SECONDS = 600; // 10 minutes between matches
+/** Quals 1..PLAYED have happened; the rest are upcoming, so Home and alerts have a next match. */
+const PLAYED = 18;
+const levelOf = (v: unknown): number => (v === "Level1" ? 1 : v === "Level2" ? 2 : v === "Level3" ? 3 : 0);
+
+/** Split an alliance total between its robots by weight, in whole numbers that add up. */
+function split(total: number, weights: number[]): number[] {
+  const sum = weights.reduce((a, b) => a + b, 0) || 1;
+  const raw = weights.map((w) => (total * w) / sum);
+  const out = raw.map(Math.floor);
+  let left = total - out.reduce((a, b) => a + b, 0);
+  const order = raw.map((v, i) => [v - Math.floor(v), i] as const).sort((a, b) => b[0] - a[0]);
+  for (const [, i] of order) {
+    if (left-- <= 0) break;
+    out[i]++;
+  }
+  return out;
+}
 
 // ------------------------------------------------------------------ build
 
-function build() {
+function build(snap: Snapshot) {
   const r = rng(686);
-  const numbers = new Set<number>([686]);
-  while (numbers.size < 36) numbers.add(r.int(1200, 10400));
-  const teamNumbers = [...numbers].sort((a, b) => a - b);
+  const teams = snap.teams;
+  const teamNumbers = teams.map((t) => t.team_number);
+  const opr = (team: number) => snap.oprs.oprs[`frc${team}`] ?? 20;
+  const rekey = (k: string) => k.replace(/^[^_]+_/, `${DEMO_EVENT}_`);
 
-  const teams: TbaTeam[] = teamNumbers.map((n, i) => ({
-    key: `frc${n}`,
-    team_number: n,
-    nickname: n === 686 ? "Bovine Intervention" : NAMES[i % NAMES.length],
-    city: "Demo City",
-    state_prov: "MD",
-    rookie_year: 2000 + (n % 26),
-  }));
+  const truths = new Map<string, Truth>(); // `${matchKey}:${team}`
+  const matches: TbaMatch[] = snap.matches.map((real) => {
+    const played = real.match_number <= PLAYED && real.score_breakdown != null;
+    const key = rekey(real.key);
+    const match: TbaMatch = {
+      ...real,
+      key,
+      event_key: DEMO_EVENT,
+      alliances: {
+        red: { ...real.alliances.red, score: played ? real.alliances.red.score : -1 },
+        blue: { ...real.alliances.blue, score: played ? real.alliances.blue.score : -1 },
+      },
+      winning_alliance: played ? real.winning_alliance : "",
+      actual_time: played ? real.actual_time : null,
+      score_breakdown: played ? real.score_breakdown : null,
+      videos: played ? real.videos : [],
+    };
+    if (!played) return match;
+    for (const color of ["red", "blue"] as const) {
+      const b = (real.score_breakdown![color] ?? {}) as Record<string, unknown>;
+      const hub = (b.hubScore ?? {}) as Record<string, number | undefined>;
+      const list = real.alliances[color].team_keys.map((k) => Number(k.slice(3)));
+      // Better teams (by OPR) take more of the alliance's fuel, with some match-to-match swing.
+      const weights = () => list.map((t) => Math.max(3, opr(t)) * Math.max(0.3, r.normal(1, 0.3)));
+      const autoFuel = split(hub.autoCount ?? 0, weights());
+      const teleopFuel = split(hub.teleopCount ?? 0, weights());
+      list.forEach((team, i) => {
+        const climb = levelOf(b[`endGameTowerRobot${i + 1}`]);
+        const broke = r.chance(0.04);
+        const breakdownAt = broke ? r.int(60, 125) : null;
+        truths.set(`${key}:${team}`, {
+          noShow: false,
+          autoFuel: autoFuel[i],
+          autoClimb: levelOf(b[`autoTowerRobot${i + 1}`]) > 0,
+          teleopFuel: teleopFuel[i],
+          passes: Math.max(0, Math.round(r.normal(opr(team) < 25 ? 3 : 1, 1.2))),
+          misses: Math.max(0, Math.round(r.normal(2, 1.3))),
+          climb,
+          climbFailed: climb === 0 && r.chance(0.15),
+          breakdownAt,
+          recovered: broke,
+          defended: r.chance(opr(team) < 15 ? 0.3 : 0.05),
+        });
+      });
+    }
+    return match;
+  });
 
-  const robots = new Map<number, Robot>();
-  for (const n of teamNumbers) {
-    const s = n === 686 ? 0.78 : Math.min(1, Math.max(0.15, r.normal(0.55, 0.22)));
-    const l3 = s > 0.7 ? 0.55 * s : 0;
-    const l2 = s > 0.45 ? 0.35 * s : 0.05;
-    const l1 = 0.3;
-    robots.set(n, {
-      team: n,
-      autoFuel: Math.round(s * 14),
-      teleopFuel: Math.round(5 + s * 60),
-      passes: Math.round((1 - s) * 6),
-      autoClimb: s > 0.5 ? s * 0.7 : 0.05,
-      climb: [Math.max(0, 1 - l1 - l2 - l3), l1, l2, l3],
-      climbFail: 0.08 + (1 - s) * 0.25,
-      breakdown: 0.05 + (1 - s) * 0.12,
-      defense: s < 0.4 ? 0.35 : 0.05,
+  // Each team's tendencies, from its played matches.
+  const profiles = new Map<number, Profile>();
+  for (const team of teamNumbers) {
+    const mine = matches.filter((m) => truths.has(`${m.key}:${team}`)).map((m) => truths.get(`${m.key}:${team}`)!);
+    const avg = (f: (t: Truth) => number) => (mine.length ? mine.reduce((s, t) => s + f(t), 0) / mine.length : 0);
+    profiles.set(team, {
+      autoFuel: avg((t) => t.autoFuel),
+      teleopFuel: avg((t) => t.teleopFuel),
+      passes: avg((t) => t.passes),
+      autoClimb: avg((t) => Number(t.autoClimb)),
+      best: Math.max(0, ...mine.map((t) => t.climb)),
     });
   }
 
-  const play = (robot: Robot): Truth => {
-    const noShow = r.chance(0.01);
-    let roll = r.next();
-    let climb = 0;
-    for (let lvl = 0; lvl < 4; lvl++) {
-      roll -= robot.climb[lvl];
-      if (roll <= 0) {
-        climb = lvl;
-        break;
-      }
-    }
-    const climbFailed = climb > 0 && r.chance(robot.climbFail);
-    const broke = r.chance(robot.breakdown);
-    const breakdownAt = broke ? r.int(25, 140) : null;
-    const recovered = broke && r.chance(0.5);
-    const share = broke && !recovered ? (breakdownAt! - 33) / 100 : 1;
-    return {
-      noShow,
-      autoFuel: noShow ? 0 : Math.max(0, Math.round(r.normal(robot.autoFuel, 2.5))),
-      autoClimb: !noShow && r.chance(robot.autoClimb),
-      teleopFuel: noShow ? 0 : Math.max(0, Math.round(r.normal(robot.teleopFuel, 9) * Math.max(0, share))),
-      passes: noShow ? 0 : Math.max(0, Math.round(r.normal(robot.passes, 1.5))),
-      misses: noShow ? 0 : Math.max(0, Math.round(r.normal(2, 1.3))),
-      climb: noShow || climbFailed || (broke && !recovered) ? 0 : climb,
-      climbFailed: !noShow && climbFailed,
-      breakdownAt,
-      recovered,
-      defended: !noShow && r.chance(robot.defense),
-    };
-  };
-
-  // Schedule: 10 rounds, every team once per round.
-  const start = Date.UTC(2026, 2, 21, 13, 0) / 1000;
-  const matches: TbaMatch[] = [];
-  const truths = new Map<string, Truth>(); // `${matchKey}:${team}`
-  const PLAYED = 42;
-  for (let round = 0; round < 10; round++) {
-    const order = r.shuffle(teamNumbers);
-    for (let m = 0; m < 6; m++) {
-      const num = round * 6 + m + 1;
-      const key = `${DEMO_EVENT}_qm${num}`;
-      const six = order.slice(m * 6, m * 6 + 6);
-      const time = start + (num - 1) * MATCH_SECONDS;
-      const played = num <= PLAYED;
-      const alliance = (list: number[]) => ({ score: -1, team_keys: list.map((t) => `frc${t}`) });
-      const match: TbaMatch = {
-        key,
-        comp_level: "qm",
-        set_number: 1,
-        match_number: num,
-        event_key: DEMO_EVENT,
-        alliances: { red: alliance(six.slice(0, 3)), blue: alliance(six.slice(3)) },
-        winning_alliance: "",
-        time,
-        predicted_time: time,
-        actual_time: played ? time + r.int(0, 120) : null,
-        score_breakdown: null,
-        videos: [],
-      };
-      if (played) {
-        const breakdown: Record<"red" | "blue", Record<string, unknown>> = { red: {}, blue: {} };
-        for (const color of ["red", "blue"] as const) {
-          const list = color === "red" ? six.slice(0, 3) : six.slice(3);
-          let auto = 0;
-          let teleop = 0;
-          let tower = 0;
-          const b: Record<string, unknown> = {};
-          list.forEach((team, i) => {
-            const t = play(robots.get(team)!);
-            truths.set(`${key}:${team}`, t);
-            auto += t.autoFuel;
-            teleop += t.teleopFuel;
-            tower += (t.autoClimb ? 15 : 0) + t.climb * 10;
-            b[`autoTowerRobot${i + 1}`] = t.autoClimb ? "Level1" : "None";
-            b[`endGameTowerRobot${i + 1}`] = t.climb ? `Level${t.climb}` : "None";
-          });
-          const fouls = r.chance(0.3) ? r.pick([5, 5, 10, 15]) : 0;
-          b.hubScore = { autoCount: auto, teleopCount: teleop, totalCount: auto + teleop };
-          b.foulPoints = fouls;
-          b.totalPoints = auto + teleop + tower + fouls;
-          breakdown[color] = b;
-          match.alliances[color].score = b.totalPoints as number;
-        }
-        match.score_breakdown = breakdown;
-        const { red, blue } = match.alliances;
-        match.winning_alliance = red.score > blue.score ? "red" : blue.score > red.score ? "blue" : "";
-      }
-      matches.push(match);
-    }
-  }
-
-  return { r, teams, teamNumbers, robots, matches, truths, PLAYED, start };
+  const start = matches[0]?.time ?? Math.floor(Date.now() / 1000);
+  return { r, teams, teamNumbers, profiles, matches, truths, start };
 }
 
 /** What a scout would have tapped, with a little human error. */
@@ -285,7 +246,8 @@ function scoutTaps(r: ReturnType<typeof rng>, t: Truth, sloppy: number): Tap[] {
 
 export async function seedDemo(force = false) {
   if (!force && (await getMeta<number>("demoSeed")) === DEMO_VERSION) return;
-  const { r, teams, teamNumbers, robots, matches, truths, PLAYED, start } = build();
+  const snap = (await import("./demo-data/event.json")).default as unknown as Snapshot;
+  const { r, teams, teamNumbers, profiles, matches, truths, start } = build(snap);
   const now = Date.now();
   const base = { updatedAt: now, deletedAt: null, dirty: 0 as const };
   const scouts = DEMO_MEMBERS;
@@ -331,7 +293,7 @@ export async function seedDemo(force = false) {
           taps: truth.noShow ? [] : scoutTaps(r, truth, sloppy),
           fields: {
             startPos: { x: r.int(40, 200), y: r.int(100, 900) },
-            driving: Math.min(5, Math.max(1, Math.round(r.normal(robots.get(team)!.teleopFuel / 16, 0.8)))),
+            driving: Math.min(5, Math.max(1, Math.round(r.normal(1 + profiles.get(team)!.teleopFuel / 12, 0.8)))),
             notes: truth.breakdownAt
               ? r.pick(["Lost comms for a bit", "Stopped moving near the hub", "Tipped on the bump"])
               : r.chance(0.15)
@@ -364,8 +326,8 @@ export async function seedDemo(force = false) {
   const pit: PitReport[] = teamNumbers
     .filter((_, i) => i % 4 !== 3)
     .map((team, i) => {
-      const robot = robots.get(team)!;
-      const best = robot.climb[3] > 0 ? 3 : robot.climb[2] > 0.1 ? 2 : 1;
+      const robot = profiles.get(team)!;
+      const best = Math.max(1, robot.best);
       return {
         id: `demo-p-${team}`,
         updatedAt: now,
@@ -381,7 +343,7 @@ export async function seedDemo(force = false) {
           intake: r.chance(0.8) ? ["floor", "outpost"] : ["outpost"],
           shooter: r.pick(["turret", "fixed", "fixed"]),
           // Teams tend to round up.
-          autoFuelClaim: Math.round(robot.autoFuel * r.pick([1, 1.2, 1.5])) || 3,
+          autoFuelClaim: Math.round(robot.autoFuel * r.pick([1, 1.2, 1.5])) || 2,
           autoClimbClaim: robot.autoClimb > 0.3 || r.chance(0.2),
           teleopFuelClaim: Math.round(robot.teleopFuel * r.pick([1, 1.1, 1.4])),
           climbClaim: String(r.chance(0.25) ? Math.min(3, best + 1) : best),
@@ -432,22 +394,12 @@ export async function seedDemo(force = false) {
     });
   }
 
-  // EPA, OPR and rankings from the made-up robots.
-  const epa: Record<number, TeamEpa> = {};
-  const oprs: Record<string, number> = {};
-  const ccwms: Record<string, number> = {};
-  const dprs: Record<string, number> = {};
-  for (const [team, robot] of robots) {
-    const endgame = robot.climb[1] * 10 + robot.climb[2] * 20 + robot.climb[3] * 30;
-    const auto = robot.autoFuel + robot.autoClimb * 15;
-    const total = auto + robot.teleopFuel + endgame;
-    epa[team] = { team, total: +total.toFixed(1), auto: +auto.toFixed(1), teleop: robot.teleopFuel, endgame: +endgame.toFixed(1), source: "statbotics" };
-    oprs[`frc${team}`] = +(total + r.normal(0, 6)).toFixed(2);
-    ccwms[`frc${team}`] = +r.normal((total - 50) / 2, 8).toFixed(2);
-    dprs[`frc${team}`] = +r.normal(45, 10).toFixed(2);
-  }
+  // OPRs are TBA's; EPA is Steakout's own estimate from the played matches (Statbotics is off until 2027).
+  const played = matches.filter((m) => m.score_breakdown != null);
+  const epa: Record<number, TeamEpa> = computeEpa(played, { teams: teamNumbers });
+  const { oprs, dprs, ccwms } = snap.oprs;
   const record = new Map(teamNumbers.map((n) => [n, { wins: 0, losses: 0, ties: 0 }]));
-  for (const m of matches.slice(0, PLAYED)) {
+  for (const m of played) {
     for (const color of ["red", "blue"] as const) {
       for (const k of m.alliances[color].team_keys) {
         const rec = record.get(Number(k.slice(3)))!;
@@ -458,22 +410,10 @@ export async function seedDemo(force = false) {
     }
   }
   const rankings = [...record]
-    .sort((a, b) => b[1].wins - a[1].wins || oprs[`frc${b[0]}`] - oprs[`frc${a[0]}`])
+    .sort((a, b) => b[1].wins - a[1].wins || (oprs[`frc${b[0]}`] ?? 0) - (oprs[`frc${a[0]}`] ?? 0))
     .map(([team, rec], i) => ({ rank: i + 1, team_key: `frc${team}`, record: rec, matches_played: rec.wins + rec.losses + rec.ties }));
 
-  const event = {
-    key: DEMO_EVENT,
-    name: "Demo Regional",
-    short_name: "Demo",
-    event_code: "demo",
-    event_type: 0,
-    start_date: "2026-03-20",
-    end_date: "2026-03-22",
-    year: 2026,
-    city: "Demo City",
-    state_prov: "MD",
-    timezone: "America/New_York",
-  };
+  const event = { ...snap.event, key: DEMO_EVENT, name: `${snap.event.name} (demo)`, short_name: `${snap.event.short_name} demo` };
   const bundle: EventBundle = {
     key: DEMO_EVENT,
     event,
