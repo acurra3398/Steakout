@@ -3,6 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { db, getMeta, setMeta } from "./db";
+import { demoUserId, isDemo, seedDemo } from "./demo";
 import type { Member } from "./model";
 import { getSupabase, isSupabaseConfigured } from "./supabase";
 import { requestSync } from "./sync";
@@ -24,10 +25,19 @@ const MeContext = createContext<Me>({ status: "loading" });
  */
 export function MeProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<{ userId: string | null; provider: string | null } | "loading" | "unconfigured">(
-    () => (isSupabaseConfigured() ? "loading" : "unconfigured"),
+    () =>
+      isDemo()
+        ? { userId: demoUserId(), provider: "demo" }
+        : isSupabaseConfigured()
+          ? "loading"
+          : "unconfigured",
   );
 
   useEffect(() => {
+    if (isDemo()) {
+      void seedDemo();
+      return;
+    }
     if (!isSupabaseConfigured()) return;
     const sb = getSupabase();
     let cancelled = false;

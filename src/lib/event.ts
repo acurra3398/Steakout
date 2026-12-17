@@ -5,6 +5,7 @@ import { db } from "./db";
 import type { Settings } from "./model";
 import { authHeader } from "./supabase";
 import type { EventBundle, TeamEpa, TeamSeason } from "./tba/types";
+import { DEMO_EVENT } from "./demo";
 
 /** What the head scout set for everyone. Undefined while loading. */
 export function useSettings(): Settings | null | undefined {
@@ -72,7 +73,7 @@ const SEASONS_FRESH_MS = 6 * 60 * 60_000;
 
 /** Refresh the event if it's missing or older than five minutes. Quietly does nothing offline. */
 export async function refreshEventIfStale(eventKey: string) {
-  if (!navigator.onLine) return;
+  if (!navigator.onLine || eventKey === DEMO_EVENT) return;
   const existing = await db.events.get(eventKey);
   if (existing && Date.now() - existing.fetched.tba < FRESH_MS) return;
   const anySeason = existing ? await db.seasons.where("team").equals(existing.teams[0]?.team_number ?? -1).first() : null;

@@ -1,11 +1,15 @@
-"use client";
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { PicksClient } from "./PicksClient";
 
-import { Screen } from "@/components/shell/AppShell";
+export const metadata: Metadata = { title: "Pick list" };
+// Signed-in pages render on the device once it knows who you are; see docs/ui.md.
+export const instant = false;
 
 export default function Page() {
   return (
-    <Screen title="Pick list">
-      <p className="text-[15px] text-ink-2">Not built yet.</p>
-    </Screen>
+    <Suspense>
+      <PicksClient />
+    </Suspense>
   );
 }

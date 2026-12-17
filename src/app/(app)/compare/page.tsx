@@ -1,11 +1,15 @@
-"use client";
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { CompareClient } from "./CompareClient";
 
-import { Screen } from "@/components/shell/AppShell";
+export const metadata: Metadata = { title: "Compare" };
+// Signed-in pages render on the device once it knows who you are; see docs/ui.md.
+export const instant = false;
 
 export default function Page() {
   return (
-    <Screen title="Compare">
-      <p className="text-[15px] text-ink-2">Not built yet.</p>
-    </Screen>
+    <Suspense>
+      <CompareClient />
+    </Suspense>
   );
 }

@@ -114,15 +114,19 @@ export function FieldMap({
       <rect x={L - 6} y={0} width={6} height={W} fill={ALLIANCE[redLeft ? "blue" : "red"].solid} />
       {labels &&
         labelled.map((e) => {
-          const x = tx(e.rect.x, e.rect.w) + e.rect.w / 2;
+          const left = tx(e.rect.x, e.rect.w);
           const y = ty(e.rect.y, e.rect.h) + e.rect.h / 2;
-          const dark = e.kind === "goal" || e.label === "Tower";
+          // Things against the wall are too narrow for their name: label them beside it, toward the field.
+          const wall = e.rect.x === 0;
+          const onLeft = left < L / 2;
+          const x = !wall ? left + e.rect.w / 2 : onLeft ? left + e.rect.w + 6 : left - 6;
+          const dark = !wall && (e.kind === "goal" || e.label === "Tower");
           return (
             <text
               key={`l-${e.id}`}
               x={x}
               y={y}
-              textAnchor="middle"
+              textAnchor={!wall ? "middle" : onLeft ? "start" : "end"}
               dominantBaseline="central"
               fontSize={17}
               fontFamily="var(--font-sans)"
