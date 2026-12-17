@@ -24,7 +24,7 @@ import { Screen } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { useCurrentEvent, useSettings } from "@/lib/event";
-import { relTime } from "@/lib/format";
+import { compareMatchKeys, relTime } from "@/lib/format";
 import { useNow } from "@/lib/hooks";
 import type { Note, PickEntry } from "@/lib/model";
 import { bestAvailable, describeAction, pickList } from "@/lib/picks";
@@ -133,6 +133,18 @@ export function PicksClient() {
       if (n.team == null) continue;
       notesBy.set(n.team, [...(notesBy.get(n.team) ?? []), n]);
     }
+    // Scouts' notes from each team's most recent scouted match.
+    const lastGame = new Map<number, { matchKey: string; notes: { by: string; body: string }[] }>();
+    for (const r of stats?.reports ?? []) {
+      if (r.discarded || r.deletedAt || !r.submittedAt) continue;
+      const cur = lastGame.get(r.team);
+      const cmp = cur ? compareMatchKeys(r.matchKey, cur.matchKey) : 1;
+      if (cmp < 0) continue;
+      const entry = cmp > 0 || !cur ? { matchKey: r.matchKey, notes: [] as { by: string; body: string }[] } : cur;
+      const body = typeof r.fields.notes === "string" ? r.fields.notes.trim() : "";
+      if (body) entry.notes.push({ by: firstName(r.scoutName), body });
+      lastGame.set(r.team, entry);
+    }
     const anyPicked = list.ranked.some((e) => e.picked);
     const best = anyPicked ? bestAvailable(list.ranked)?.team : undefined;
 
@@ -159,6 +171,7 @@ export function PicksClient() {
         cells: statCells(s, bundle?.epa[team]?.total),
         scouted: (s?.played ?? 0) > 0,
         notes: notesBy.get(team) ?? [],
+        lastGame: lastGame.get(team)?.notes.length ? lastGame.get(team)! : null,
         changed: changed(entry),
         quiet: entry?.lastAction === "seeded",
         best: team === best,

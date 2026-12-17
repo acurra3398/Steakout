@@ -4,6 +4,7 @@ import { Ellipsis, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import type { ComponentProps } from "react";
 import type { Note, PickEntry } from "@/lib/model";
+import { matchLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { AddButton, Badge, PickedBox, RankHandle, StatColumns, StatLine, type StatCell } from "./parts";
 
@@ -17,6 +18,8 @@ export interface PickRowData {
   scouted: boolean;
   /** Pick notes on this team, newest first. */
   notes: Note[];
+  /** Scouts' notes from the team's most recent scouted match, if they wrote any. */
+  lastGame: { matchKey: string; notes: { by: string; body: string }[] } | null;
   /** "Priya moved this 2 min ago", or null. */
   changed: string | null;
   /** The last change was bulk (ranked by EPA): say it in the sheet, not on the row. */
@@ -138,6 +141,16 @@ export function PickRow({
             <span className="min-w-0 truncate">{latest.body}</span>
             {notes.length > 1 && <span className="tabular shrink-0 text-ink-3">· {notes.length} notes</span>}
           </button>
+        )}
+        {row.lastGame && (
+          <div className={cn("mt-1 pr-1 text-[13px] leading-5 text-ink-2", picked && "opacity-60")}>
+            {row.lastGame.notes.map((n, i) => (
+              <p key={i} className="line-clamp-2">
+                <span className="tabular font-medium text-ink">{matchLabel(row.lastGame!.matchKey)}</span>{" "}
+                <span className="text-ink-3">{n.by}:</span> {n.body}
+              </p>
+            ))}
+          </div>
         )}
         {row.changed && !row.quiet && (
           <p className="tabular mt-0.5 truncate pr-1 text-[12px] leading-4 text-ink-3">{row.changed}</p>
