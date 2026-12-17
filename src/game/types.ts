@@ -41,8 +41,10 @@ export interface ActionDef {
   /** Button group on the scouting screen. */
   group: string;
   tone: ActionTone;
-  /** Attach the robot's last known spot on the field map to this tap. */
+  /** The tap carries a spot on the field (x, y), shown on shot maps. */
   located?: boolean;
+  /** Recorded by tapping the field map instead of a button (a shooting spot). Use with `located`. */
+  onField?: boolean;
 }
 
 export interface ActionGroup {

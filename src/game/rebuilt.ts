@@ -90,11 +90,12 @@ export const rebuilt: GameConfig = {
     { id: "problem", label: "Problems" },
   ],
   actions: [
-    { code: "F1", label: "Fuel +1", short: "+1", kind: "count", counter: "fuel", value: 1, group: "score", tone: "score", located: true },
-    { code: "F5", label: "Fuel +5", short: "+5", kind: "count", counter: "fuel", value: 5, group: "score", tone: "score", located: true },
-    { code: "FT", label: "Fuel +10", short: "+10", kind: "count", counter: "fuel", value: 10, group: "score", tone: "score", located: true },
-    { code: "FM", label: "Missed volley", short: "Miss", kind: "count", counter: "miss", value: 1, group: "score", tone: "miss", located: true },
-    { code: "PS", label: "Passed fuel", short: "Pass", kind: "count", counter: "pass", value: 1, phases: TELEOP, group: "play", tone: "neutral", located: true },
+    { code: "F1", label: "Fuel +1", short: "+1", kind: "count", counter: "fuel", value: 1, group: "score", tone: "score" },
+    { code: "F5", label: "Fuel +5", short: "+5", kind: "count", counter: "fuel", value: 5, group: "score", tone: "score" },
+    { code: "FT", label: "Fuel +10", short: "+10", kind: "count", counter: "fuel", value: 10, group: "score", tone: "score" },
+    { code: "FM", label: "Missed volley", short: "Miss", kind: "count", counter: "miss", value: 1, group: "score", tone: "miss" },
+    { code: "SP", label: "Shooting spot", short: "Spot", kind: "event", group: "score", tone: "score", located: true, onField: true },
+    { code: "PS", label: "Passed fuel", short: "Pass", kind: "count", counter: "pass", value: 1, phases: TELEOP, group: "play", tone: "neutral" },
     { code: "AC", label: "Level 1 in auto", short: "Auto L1", kind: "event", phases: AUTO, group: "tower", tone: "score" },
     { code: "E1", label: "Level 1", short: "L1", kind: "event", phases: TELEOP, group: "tower", tone: "score" },
     { code: "E2", label: "Level 2", short: "L2", kind: "event", phases: TELEOP, group: "tower", tone: "score" },
@@ -306,6 +307,19 @@ export const rebuilt: GameConfig = {
   tbaAllianceChecks: [
     { metric: "autoFuel", label: "Auto fuel", official: (b) => hub(b).autoCount ?? null, tolerance: 0.25 },
     { metric: "teleopFuel", label: "Teleop fuel", official: (b) => hub(b).teleopCount ?? null, tolerance: 0.25 },
+    {
+      // The alliance's score without penalty points: what the robots themselves earned.
+      metric: "points",
+      label: "Points without fouls",
+      official: (b) => {
+        const total = b.totalPoints;
+        if (typeof total !== "number") return null;
+        const fouls = typeof b.foulPoints === "number" ? b.foulPoints : 0;
+        const adjust = typeof b.adjustPoints === "number" ? b.adjustPoints : 0;
+        return total - fouls - adjust;
+      },
+      tolerance: 0.25,
+    },
   ],
   leadIn: 3,
 };

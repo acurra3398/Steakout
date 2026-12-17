@@ -24,7 +24,7 @@ export function shownLength(shots: readonly Shot[]): number | undefined {
   return show >= 1000 ? undefined : show;
 }
 
-const radius = (s: Shot) => (s.tone === "score" ? (s.value >= 10 ? 8.5 : s.value >= 5 ? 7 : 5) : 6.5);
+const radius = (s: Shot) => (s.tone === "score" ? (s.value >= 10 ? 8.5 : s.value >= 5 ? 7.5 : 6.5) : 6.5);
 export const toMark = (s: Shot): FieldMark => ({ x: s.x, y: s.y, tone: s.tone, r: radius(s) });
 
 /** Field inches between two own-relative points. */
@@ -34,7 +34,7 @@ function inches(game: GameConfig, a: FieldPoint, b: FieldPoint) {
   return Math.hypot(dx, dy);
 }
 
-/** Where the team shoots from: made shots, misses and passes, by phase. Tap a mark to watch it. */
+/** Where the team shoots from (the spots scouts tapped on the field), by phase. Tap a mark to watch it. */
 export function ShotMapCard({ game, shots }: { game: GameConfig; shots: Shot[] }) {
   const { play } = useReceipts();
   const [phase, setPhase] = useState<Phase>("all");
@@ -43,21 +43,22 @@ export function ShotMapCard({ game, shots }: { game: GameConfig; shots: Shot[] }
     () => shots.filter((s) => phase === "all" || (phase === "auto") === s.auto),
     [shots, phase],
   );
-  const passLabel = useMemo(() => {
-    const code = shots.find((s) => s.tone === "neutral")?.code;
-    const a = game.actions.find((x) => x.code === code);
-    return a?.short ?? a?.label ?? "Other";
+  // Name each kind of mark after the game's action for it ("Shooting spot"), so a new game reads right.
+  const labelFor = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const s of shots) {
+      if (names.has(s.tone)) continue;
+      const a = game.actions.find((x) => x.code === s.code);
+      names.set(s.tone, a?.label ?? (s.tone === "score" ? "Made" : s.tone === "miss" ? "Missed" : "Other"));
+    }
+    return names;
   }, [game, shots]);
 
   if (!shots.length) return null;
 
-  const groups = (
-    [
-      { tone: "score", label: "Made" },
-      { tone: "miss", label: "Missed" },
-      { tone: "neutral", label: passLabel },
-    ] as const
-  ).map((g) => ({ ...g, items: shown.filter((s) => s.tone === g.tone) }));
+  const groups = (["score", "miss", "neutral"] as const)
+    .filter((tone) => labelFor.has(tone))
+    .map((tone) => ({ tone, label: labelFor.get(tone)!, items: shown.filter((s) => s.tone === tone) }));
 
   function pick(p: FieldPoint) {
     let best = -1;
@@ -113,9 +114,7 @@ export function ShotMapCard({ game, shots }: { game: GameConfig; shots: Shot[] }
       </div>
 
       <ul className="mt-2 flex flex-wrap gap-x-1 gap-y-0">
-        {groups
-          .filter((g) => g.tone !== "neutral" || shots.some((s) => s.tone === "neutral"))
-          .map((g) => (
+        {groups.map((g) => (
             <li key={g.tone}>
               <button
                 type="button"
@@ -131,29 +130,20 @@ export function ShotMapCard({ game, shots }: { game: GameConfig; shots: Shot[] }
             </li>
           ))}
       </ul>
-      <Meta>Their alliance wall is on the left. Bigger dots are bigger volleys. Tap a mark to watch it</Meta>
+      <Meta>Their alliance wall is on the left. Each mark is a spot a scout tapped. Tap one to watch it</Meta>
     </Panel>
   );
 }
 
 /** A small map for side-by-side views: no taps, just where the marks are. */
 export function ShotMapMini({ shots, show }: { shots: Shot[]; show: number | undefined }) {
-  const made = shots.filter((s) => s.tone === "score").length;
-  const missed = shots.filter((s) => s.tone === "miss").length;
   return (
     <div className="min-w-0">
       <div className="overflow-hidden rounded-[10px]">
-        <FieldMap alliance="red" redLeft plain labels={false} show={show} marks={shots.map(toMark)} label={`${made} made, ${missed} missed`} />
+        <FieldMap alliance="red" redLeft plain labels={false} show={show} marks={shots.map(toMark)} label={`${shots.length} shooting spots`} />
       </div>
       <p className="tabular mt-1 flex flex-wrap gap-x-1.5 text-[12px] leading-4 text-ink-2">
-        {shots.length ? (
-          <>
-            <span className="whitespace-nowrap">{made} made</span>
-            <span className="whitespace-nowrap">{missed} missed</span>
-          </>
-        ) : (
-          "No shots"
-        )}
+        {shots.length ? `${shots.length} ${shots.length === 1 ? "spot" : "spots"}` : "No spots yet"}
       </p>
     </div>
   );

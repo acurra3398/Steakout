@@ -235,6 +235,8 @@ const AREA_ICON: Record<Area, LucideIcon> = {
 };
 
 /** A page: a tinted header in the area's color, title row with optional actions, the event line on phones, then content. */
+const MORE_PAGES = ["/pit", "/prescout", "/scouts", "/lead", "/scan"];
+
 export function Screen({
   title,
   actions,
@@ -251,6 +253,8 @@ export function Screen({
   const pathname = usePathname();
   const area = areaOf(pathname);
   const Icon = NAV.find((n) => n.href !== "/" && isActive(pathname, n.href))?.icon ?? AREA_ICON[area];
+  // Pages reached from More get a way back to it on phones (the sidebar covers computers).
+  const toMore = !back && MORE_PAGES.includes(pathname);
   return (
     <div data-area={area} className="relative isolate">
       {/* A wash of the area's color behind the header, fading into the page. */}
@@ -260,20 +264,27 @@ export function Screen({
       />
       <main className={cn("pt-safe mx-auto w-full px-4 pb-8 sm:px-6 lg:px-8", wide ? "max-w-[1440px]" : "max-w-3xl")}>
         <header className="flex min-h-16 items-center gap-3 pt-3 lg:pt-6">
-          {back ? (
+          {back || toMore ? (
             <Link
-              href={back}
-              className="-ml-1 inline-flex h-11 shrink-0 items-center gap-0.5 rounded-full bg-card/80 pr-3.5 pl-2 text-[14px] font-semibold text-area-ink shadow-[var(--shadow-soft)] transition-colors hover:bg-card"
+              href={back ?? "/more"}
+              className={cn(
+                "-ml-1 inline-flex h-11 shrink-0 items-center gap-0.5 rounded-full bg-card/80 pr-3.5 pl-2 text-[14px] font-semibold text-area-ink shadow-[var(--shadow-soft)] transition-colors hover:bg-card",
+                !back && "lg:hidden",
+              )}
             >
               <ChevronLeft className="size-[18px]" strokeWidth={2.25} />
               Back
             </Link>
-          ) : area === "home" ? (
+          ) : null}
+          {back ? null : area === "home" ? (
             <BovineLogo />
           ) : (
             <span
               aria-hidden
-              className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-area-fill text-area-on shadow-[var(--shadow-press)]"
+              className={cn(
+                "flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-area-fill text-area-on shadow-[var(--shadow-press)]",
+                toMore && "hidden lg:flex",
+              )}
             >
               <Icon className="size-[22px]" strokeWidth={2} />
             </span>

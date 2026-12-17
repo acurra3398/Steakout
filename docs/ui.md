@@ -75,3 +75,10 @@ node scripts/shots.mjs /tmp/steakout-shots --as demo-no-membership /welcome
 ```
 
 Check phone and desktop screenshots, including long team numbers and the reminder banner. On Scout, try Note, type a scoring shortcut into the input, save it and resume the draft. Confirm that the recorded time stayed fixed and the score did not change.
+
+## Live scouting controls
+
+- Tapping the field records a shooting spot right away (the game's action with `onField: true`, like the iPad app). There's no robot marker to drag. Count buttons never carry a location.
+- Shift arrows under the clock: back holds the previous phase, so the next taps land in its last tenth of a second, until 10 s after the last tap or until forward is tapped. Forward jumps the clock to the next phase, and "Undo skip" puts it back for 6 s. Phases still come from tap times, so stats and clips need no special cases.
+- The X at the top left cancels the match. If anything was tapped, it asks first; then the draft is deleted from the phone.
+- Pages opened from More (`/pit`, `/prescout`, `/scouts`, `/lead`, `/scan`) show Back to More on phones. Pages that pass `back` keep their own.

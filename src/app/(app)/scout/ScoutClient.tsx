@@ -213,6 +213,13 @@ export function ScoutClient() {
     setStage("live");
   }
 
+  /** Cancel during the match: the draft goes, and it's back to picking a match. */
+  async function cancelMatch() {
+    if (report) await db.reports.delete(report.id);
+    setReport(null);
+    setStage("setup");
+  }
+
   async function discardDraft() {
     if (draft) await db.reports.delete(draft.id);
   }
@@ -227,6 +234,7 @@ export function ScoutClient() {
         onTaps={(taps) => updateDraft({ taps })}
         onNotes={setNotes}
         onRetime={(startedAt) => updateDraft({ startedAt })}
+        onCancel={cancelMatch}
         onDone={() => setStage("post")}
       />
     );

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, MessageSquarePlus, Undo2, X } from "lucide-react";
+import { ArrowLeftRight, ChevronLeft, ChevronRight, MessageSquarePlus, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FieldMap, type FieldMark, type FieldPoint } from "@/components/field/FieldMap";
 import { Button } from "@/components/ui/button";
@@ -51,6 +51,7 @@ export function LiveScout({
   onTaps,
   onNotes,
   onRetime,
+  onCancel,
   onDone,
 }: {
   report: Report;
@@ -61,12 +62,12 @@ export function LiveScout({
   onNotes: (notes: LiveNote[]) => void;
   /** Move the match clock by changing when the match started. Taps keep their own times. */
   onRetime: (startedAt: number) => void;
+  /** Throw this match away. */
+  onCancel: () => void;
   onDone: () => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
-  const [position, setPosition] = useState<FieldPoint | null>(
-    (report.fields.startPos as FieldPoint | undefined) ?? null,
-  );
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
   const [writing, setWriting] = useState<LiveNote | null>(null);
   const notes = useMemo(() => liveNotes(report), [report]);
@@ -84,12 +85,22 @@ export function LiveScout({
 
   const tenths = Math.max(0, Math.floor((now - report.startedAt) / 100));
   const seconds = tenths / 10;
-  const phase = phaseAt(seconds);
+  // Shift controls. Back: count the next taps in the previous phase (a last-second score),
+  // until 10 s after the last tap. Forward: jump the clock to the next phase (late Start,
+  // or auto ended early), with a few seconds to undo.
+  const [hold, setHold] = useState<{ idx: number; until: number } | null>(null);
+  const [jumped, setJumped] = useState<{ prev: number; until: number } | null>(null);
+  const clockPhase = phaseAt(seconds);
+  const holding = hold != null && now < hold.until ? hold : null;
+  const phase = holding ? game.phases[holding.idx] : clockPhase;
+  const phaseIdx = game.phases.indexOf(phase);
   const over = seconds >= game.matchLength;
   const alliance = report.station.startsWith("red") ? "red" : "blue";
 
   const live = taps.filter((t) => !t.u);
-  const visible = game.actions.filter((a) => !a.phases?.length || a.phases.includes(phase.id));
+  const visible = game.actions.filter((a) => !a.onField && (!a.phases?.length || a.phases.includes(phase.id)));
+  // The game's "shot from here" action: tapping the field records one, like the iPad app.
+  const spotAction = game.actions.find((a) => a.onField && (!a.phases?.length || a.phases.includes(phase.id)));
   const keyOf = useMemo(() => new Map(visible.map((a, i) => [a.code, KEYS[i]])), [visible]);
 
   const counters = useMemo(() => {
@@ -108,25 +119,35 @@ export function LiveScout({
     [report],
   );
 
-  // If auto ended early or Start was tapped late, the scout can jump the clock to the end of
-  // auto. Later taps then count as teleop, and clips line up better. Undo for a few seconds.
-  const firstPhase = game.phases[0];
-  const [retimed, setRetimed] = useState<{ prev: number; until: number } | null>(null);
-  const canUndoRetime = retimed != null && now < retimed.until;
-  function teleopNow() {
-    setRetimed({ prev: report.startedAt, until: Date.now() + 6000 });
-    onRetime(Date.now() - firstPhase.end * 1000);
+  const canUndoJump = jumped != null && now < jumped.until && !holding;
+  function phaseBack() {
+    if (phaseIdx <= 0) return;
+    setJumped(null);
+    setHold({ idx: phaseIdx - 1, until: Date.now() + 10_000 });
   }
-  function backToAuto() {
-    if (!retimed) return;
-    onRetime(retimed.prev);
-    setRetimed(null);
+  function phaseForward() {
+    if (holding) {
+      setHold(null);
+      return;
+    }
+    const next = game.phases[phaseIdx + 1];
+    if (!next) return;
+    setJumped({ prev: report.startedAt, until: Date.now() + 6000 });
+    onRetime(Date.now() - next.start * 1000);
+  }
+  function undoJump() {
+    if (!jumped) return;
+    onRetime(jumped.prev);
+    setJumped(null);
   }
 
   const toggleOn = (code: string) => live.filter((t) => t.c === code).length % 2 === 1;
 
   function matchTime() {
-    return Math.max(0, Math.floor((Date.now() - report.startedAt) / 100));
+    const t = Math.max(0, Math.floor((Date.now() - report.startedAt) / 100));
+    // Held in an earlier phase: the tap lands in its last tenth of a second.
+    if (holding) return Math.min(t, game.phases[holding.idx].end * 10 - 1);
+    return t;
   }
 
   function beginNote() {
@@ -139,12 +160,13 @@ export function LiveScout({
     setWriting(null);
   }
 
-  function tap(a: ActionDef) {
+  function tap(a: ActionDef, spot?: FieldPoint) {
     const t: Tap = { t: matchTime(), c: a.code };
-    if (a.located && position) {
-      t.x = position.x;
-      t.y = position.y;
+    if (spot) {
+      t.x = spot.x;
+      t.y = spot.y;
     }
+    if (holding) setHold({ ...holding, until: Date.now() + 10_000 });
     tapsRef.current = [...tapsRef.current, t];
     onTaps(tapsRef.current);
     setFlash(a.code);
@@ -197,6 +219,14 @@ export function LiveScout({
     <div className="pt-safe pb-safe fixed inset-0 z-50 flex flex-col bg-page">
       {/* Match, robot, clock */}
       <header className="flex items-center gap-3 px-4 pt-2 pb-2">
+        <button
+          type="button"
+          onClick={() => (live.length || notes.length ? setConfirmCancel(true) : onCancel())}
+          aria-label="Cancel this match"
+          className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-2 hover:bg-raised active:scale-[0.95]"
+        >
+          <X className="size-6" strokeWidth={2} />
+        </button>
         <div className="min-w-0 flex-1">
           <p className="tabular flex items-center gap-2 truncate text-[15px] font-semibold">
             <span className="font-mono font-bold">{matchLabel(report.matchKey)}</span>
@@ -215,25 +245,43 @@ export function LiveScout({
         </div>
         <div className="text-right">
           <p className={cn("figure text-[34px] leading-none", over && "text-ink-3")}>{clock(tenths)}</p>
-          <p className={cn("mt-1 text-[12px] font-semibold", over ? "text-ink-3" : alliance === "red" ? "text-red-ink" : "text-blue-ink")}>
-            {over ? "Match over" : phase.label}
-          </p>
-          {!over && phase.id === firstPhase.id && (
+          <div className="mt-1 flex items-center justify-end gap-1">
+            {!over && phaseIdx > 0 && !holding && (
+              <button
+                type="button"
+                onClick={phaseBack}
+                aria-label={`Count the next taps in ${game.phases[phaseIdx - 1].label}`}
+                className="flex size-11 items-center justify-center rounded-full border border-line-strong bg-card text-ink active:scale-[0.95]"
+              >
+                <ChevronLeft className="size-5" strokeWidth={2.25} />
+              </button>
+            )}
+            <p
+              className={cn(
+                "px-1 text-[13px] font-semibold",
+                holding ? "rounded-full bg-gold-soft px-2.5 py-1 text-gold-ink" : over ? "text-ink-3" : alliance === "red" ? "text-red-ink" : "text-blue-ink",
+              )}
+            >
+              {over && !holding ? "Match over" : holding ? `Counting in ${phase.label}` : phase.label}
+            </p>
+            {!over && (holding || phaseIdx < game.phases.length - 1) && (
+              <button
+                type="button"
+                onClick={phaseForward}
+                aria-label={holding ? `Back to ${clockPhase.label}` : `Start ${game.phases[phaseIdx + 1].label} now`}
+                className="flex size-11 items-center justify-center rounded-full border border-line-strong bg-card text-ink active:scale-[0.95]"
+              >
+                <ChevronRight className="size-5" strokeWidth={2.25} />
+              </button>
+            )}
+          </div>
+          {canUndoJump && (
             <button
               type="button"
-              onClick={teleopNow}
-              className="mt-1 h-11 rounded-full border border-line-strong bg-card px-3 text-[13px] font-semibold text-ink active:scale-[0.97]"
+              onClick={undoJump}
+              className="mt-0.5 h-8 px-1 text-[13px] font-semibold text-ink-2 underline underline-offset-4"
             >
-              Teleop now
-            </button>
-          )}
-          {canUndoRetime && phase.id !== firstPhase.id && (
-            <button
-              type="button"
-              onClick={backToAuto}
-              className="mt-1 h-11 rounded-full px-3 text-[13px] font-semibold text-ink-2 underline underline-offset-4"
-            >
-              Back to auto
+              Undo skip
             </button>
           )}
         </div>
@@ -278,15 +326,15 @@ export function LiveScout({
         <FieldMap
           alliance={alliance}
           redLeft={redLeft}
-          position={position}
           marks={marks}
-          onTap={setPosition}
+          onTap={spotAction ? (p) => tap(spotAction, p) : undefined}
           className="max-h-[26dvh] rounded-[12px]"
         />
-        {/* Moving the dot is how shots get their spot on the team's shot map. */}
-        <p className="pointer-events-none absolute top-2 left-2 rounded-full bg-card/95 px-3 py-1 text-[12px] font-semibold text-ink shadow-[var(--shadow-float)]">
-          Tap where they are. Each shot marks that spot
-        </p>
+        {spotAction && (
+          <p className="pointer-events-none absolute top-2 left-2 rounded-full bg-card/95 px-3 py-1 text-[12px] font-semibold text-ink shadow-[var(--shadow-float)]">
+            Tap each spot they shoot from
+          </p>
+        )}
         <button
           type="button"
           onClick={onFlip}
@@ -396,6 +444,23 @@ export function LiveScout({
           Done
         </button>
       </footer>
+
+      {confirmCancel && (
+        <div className="fixed inset-0 z-[60] flex items-end bg-ink/40" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
+          <div className="pb-safe w-full rounded-t-[24px] bg-card px-5 pt-5 shadow-[var(--shadow-float)]">
+            <h2 id="cancel-title" className="text-[20px] leading-7 font-bold">Throw this match away?</h2>
+            <p className="mt-1 text-[15px] text-ink-2">
+              {live.length} {live.length === 1 ? "tap" : "taps"}
+              {notes.length ? ` and ${notes.length} ${notes.length === 1 ? "note" : "notes"}` : ""} on {report.team} in{" "}
+              {matchLabel(report.matchKey)} will be deleted from this phone.
+            </p>
+            <div className="mt-5 mb-4 grid gap-2">
+              <Button size="lg" variant="destructive" onClick={onCancel}>Throw it away</Button>
+              <Button size="lg" variant="secondary" onClick={() => setConfirmCancel(false)}>Keep scouting</Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

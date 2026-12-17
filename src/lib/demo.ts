@@ -13,7 +13,7 @@ import { isSupabaseConfigured } from "./supabase";
 import type { EventBundle, TbaMatch, TbaTeam, TeamEpa, TeamSeason } from "./tba/types";
 
 export const DEMO_EVENT = "2026demo";
-const DEMO_VERSION = 2;
+const DEMO_VERSION = 3;
 const USER_KEY = "steakout-demo-user";
 
 export function isDemo(): boolean {
@@ -254,7 +254,11 @@ function scoutTaps(r: ReturnType<typeof rng>, t: Truth, sloppy: number): Tap[] {
     }
     for (; left > 0; left--) volleys.push(1);
     const times = volleys.map(() => r.next() * (to - from) + from).sort((a, b) => a - b);
-    volleys.forEach((v, i) => taps.push({ t: at(times[i]), c: v === 5 ? "F5" : "F1", ...spot() }));
+    // Like the iPad app: the scout taps the field where the robot shoots from, then counts fuel.
+    volleys.forEach((v, i) => {
+      if (i === 0 || r.next() < 0.45) taps.push({ t: at(Math.max(from, times[i] - 0.8)), c: "SP", ...spot() });
+      taps.push({ t: at(times[i]), c: v === 5 ? "F5" : "F1" });
+    });
   };
   const off = (n: number, sd: number) => Math.max(0, Math.round(n + r.normal(0, sd * sloppy)));
 
@@ -262,8 +266,8 @@ function scoutTaps(r: ReturnType<typeof rng>, t: Truth, sloppy: number): Tap[] {
   if (t.autoClimb) taps.push({ t: at(r.int(170, 195) / 10), c: "AC" });
   const end = t.breakdownAt && !t.recovered ? t.breakdownAt : 132;
   fuel(off(t.teleopFuel, 4), 34, Math.max(35, end));
-  for (let i = 0; i < off(t.misses, 0.5); i++) taps.push({ t: at(r.int(34, Math.max(35, end))), c: "FM", ...spot() });
-  for (let i = 0; i < t.passes; i++) taps.push({ t: at(r.int(40, 130)), c: "PS", x: r.int(400, 600), y: r.int(150, 850) });
+  for (let i = 0; i < off(t.misses, 0.5); i++) taps.push({ t: at(r.int(34, Math.max(35, end))), c: "FM" });
+  for (let i = 0; i < t.passes; i++) taps.push({ t: at(r.int(40, 130)), c: "PS" });
   if (t.defended) {
     const s = r.int(55, 80);
     taps.push({ t: at(s), c: "DF" }, { t: at(s + r.int(15, 35)), c: "DF" });
