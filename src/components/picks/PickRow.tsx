@@ -114,6 +114,19 @@ export function PickRow({
           />
           <button
             type="button"
+            onClick={() => onOpen("notes")}
+            aria-label={notes.length ? `${notes.length} notes on ${team}. Add a note` : `Add a note to ${team}`}
+            className="relative flex size-11 shrink-0 items-center justify-center rounded-[12px] text-ink-2 transition-colors hover:bg-raised"
+          >
+            <MessageSquare className="size-[18px]" strokeWidth={1.75} aria-hidden />
+            {notes.length > 0 && (
+              <span className="tabular absolute top-1 right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-violet-fill px-1 text-[11px] leading-none font-bold text-white">
+                {notes.length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
             onClick={() => onOpen("actions")}
             aria-label={`Move, mark or add a note to ${team}`}
             className="flex size-11 shrink-0 items-center justify-center rounded-[12px] text-ink-2 transition-colors hover:bg-raised"
