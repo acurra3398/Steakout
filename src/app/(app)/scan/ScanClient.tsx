@@ -63,7 +63,7 @@ export function ScanClient() {
       </p>
       <QrScanner onRecords={onRecords} />
       {lines.length > 0 && (
-        <ul className="mt-6 divide-y divide-line rounded-[var(--radius-card)] border border-line bg-card">
+        <ul className="mt-6 divide-y divide-line rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)]">
           {lines.map((l) => (
             <li key={l.key} className="flex items-center justify-between gap-3 px-4 py-3 text-[14px]">
               <span className="tabular min-w-0 truncate">{l.text}</span>

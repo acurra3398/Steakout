@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { FormFieldInput } from "@/components/forms/FormFieldInput";
+import { NoteClips } from "@/components/receipts/NoteClips";
 import { useReceipts } from "@/components/receipts/ReceiptPlayer";
 import { Timecode } from "@/components/receipts/Timecode";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import { db } from "@/lib/db";
 import { useBundle } from "@/lib/event";
 import { matchLabel, relTime, timecode } from "@/lib/format";
 import { useNow } from "@/lib/hooks";
+import { noteMoments } from "@/lib/live-notes";
 import type { Correction, CorrectionKind, Note } from "@/lib/model";
 import { stationLabel, stationOf, teamAt, teamName } from "@/lib/schedule";
 import { useMember } from "@/lib/session";
@@ -255,6 +257,7 @@ export function ReportReview({ reportId }: { reportId: string }) {
 
       <Card>
         <CardTitle>Answers</CardTitle>
+        <NoteClips notes={noteMoments([report])} />
         <dl className="mt-2 space-y-2">
           {[...game.preMatch, ...game.postMatch].map((f) => (
             <div key={f.id}>
@@ -335,7 +338,7 @@ function Fixes({
       <p className="mt-1 text-[14px] text-ink-2">The scout&rsquo;s report never changes. Fixes sit on top and can be undone.</p>
 
       {live.length > 0 && (
-        <ul className="mt-3 divide-y divide-line rounded-[10px] border border-line">
+        <ul className="mt-3 divide-y divide-line rounded-[12px] border border-line">
           {live.map((c) => (
             <li key={c.id} className="flex min-h-12 items-center gap-3 px-3 py-1.5">
               <span className="min-w-0 flex-1 text-[14px]">
@@ -528,7 +531,7 @@ function MistakeNotes({ report, notes, eventKey }: { report: EffectiveReport; no
       {sorted.length > 0 && (
         <ul className="mt-3 space-y-3">
           {sorted.map((n) => (
-            <li key={n.id} className={cn("rounded-[10px] border border-line p-3", n.resolvedAt && "bg-raised")}>
+            <li key={n.id} className={cn("rounded-[12px] border border-line p-3", n.resolvedAt && "bg-raised")}>
               <p className="text-[15px] break-words whitespace-pre-wrap">{n.body}</p>
               <div className="mt-1 flex items-center justify-between gap-2">
                 <span className="tabular text-[13px] text-ink-3">

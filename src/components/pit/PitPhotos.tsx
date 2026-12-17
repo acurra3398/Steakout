@@ -99,7 +99,7 @@ export function PitPhotos({
               <button
                 type="button"
                 onClick={() => setOpenId(p.id)}
-                className="block aspect-square w-full overflow-hidden rounded-[10px] bg-sunken transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97]"
+                className="block aspect-square w-full overflow-hidden rounded-[12px] bg-sunken transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97]"
                 aria-label={p.caption ? `Photo: ${p.caption}` : `Photo by ${p.scoutName}`}
               >
                 <PhotoImg photo={p} alt={p.caption ?? `Team ${team}`} />
@@ -109,7 +109,7 @@ export function PitPhotos({
           {Array.from({ length: busy }, (_, i) => (
             <li
               key={`busy-${i}`}
-              className="flex aspect-square items-center justify-center rounded-[10px] bg-sunken text-[12px] text-ink-3"
+              className="flex aspect-square items-center justify-center rounded-[12px] bg-sunken text-[12px] text-ink-3"
             >
               Shrinking
             </li>
@@ -216,7 +216,7 @@ function ViewerBody({
               onBlur={() => void saveCaption()}
               onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
               placeholder="Swerve modules, left side"
-              className="h-11 w-full rounded-[10px] border border-line-strong bg-card px-3 text-[16px] placeholder:text-ink-3"
+              className="h-11 w-full rounded-[12px] border border-line-strong bg-card px-3 text-[16px] placeholder:text-ink-3"
             />
           </label>
         ) : (

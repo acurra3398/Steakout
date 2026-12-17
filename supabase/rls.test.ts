@@ -365,9 +365,9 @@ describe("row-level security", () => {
     expect((await one<{ body: string }>("notes", theirNote.id as string)).body).toBe("Fast intake");
   });
 
-  it("checkins: scouts check themselves in, leads check in anyone", async () => {
+  it("only leads can add event roster entries", async () => {
     await as(SCOUT, async () => {
-      await expect(insert("checkins", rows.checkins({ scout_id: SCOUT }))).resolves.toBeTruthy();
+      await expect(insert("checkins", rows.checkins({ scout_id: SCOUT }))).rejects.toThrow(/row-level security/);
       await expect(insert("checkins", rows.checkins({ scout_id: OTHER }))).rejects.toThrow(/row-level security/);
     });
     await as(LEAD, async () => {

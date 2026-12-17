@@ -6,15 +6,17 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { QrShow } from "@/components/qr/QrShow";
+import { NoteClips } from "@/components/receipts/NoteClips";
 import { FormFieldInput } from "@/components/forms/FormFieldInput";
 import { LiveScout } from "@/components/scout/LiveScout";
 import { Screen } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
 import { game, STATIONS } from "@/game";
 import type { Station } from "@/game/types";
-import { db, deviceId } from "@/lib/db";
+import { db, deviceId, withoutDirty } from "@/lib/db";
 import { useCurrentEvent } from "@/lib/event";
-import { matchLabel } from "@/lib/format";
+import { clock, matchLabel } from "@/lib/format";
+import { liveNotes, noteMoments, type LiveNote } from "@/lib/live-notes";
 import { newId, type Report, type Tap } from "@/lib/model";
 import { usePref } from "@/lib/prefs";
 import { encodeRecords } from "@/lib/qr/codec";
@@ -57,8 +59,8 @@ function ClaimCheck({
             type="button"
             onClick={() => onChange(o.v)}
             className={cn(
-              "h-11 rounded-[10px] border px-4 text-[15px] transition-colors",
-              value === o.v ? "border-ink bg-ink text-white" : "border-line bg-card hover:bg-raised",
+              "h-11 rounded-[12px] border px-4 text-[15px] transition-colors",
+              value === o.v ? "border-primary bg-primary text-primary-foreground" : "border-line bg-card hover:bg-raised",
             )}
           >
             {o.l}
@@ -178,13 +180,15 @@ export function ScoutClient() {
     }
   }
 
-  function setTaps(taps: Tap[]) {
-    setReport((r) => {
-      if (!r) return r;
-      const next = { ...r, taps };
-      void putDraft(next);
-      return next;
-    });
+  function updateDraft(changes: { taps: Tap[] } | { fields: Report["fields"] }) {
+    if (!report) return;
+    const next = { ...report, ...changes };
+    setReport(next);
+    void putDraft(next);
+  }
+
+  function setNotes(notes: LiveNote[]) {
+    if (report) updateDraft({ fields: { ...report.fields, liveNotes: notes } });
   }
 
   async function submit() {
@@ -202,7 +206,7 @@ export function ScoutClient() {
 
   function resume() {
     if (!draft) return;
-    const { dirty: _dirty, ...r } = draft;
+    const r = withoutDirty(draft);
     setReport(r);
     setMatchKey(r.matchKey);
     setStation(r.station);
@@ -220,18 +224,39 @@ export function ScoutClient() {
         teamName={teamName(bundle, report.team)}
         redLeft={redLeft}
         onFlip={() => setRedLeft(!redLeft)}
-        onTaps={setTaps}
+        onTaps={(taps) => updateDraft({ taps })}
+        onNotes={setNotes}
         onDone={() => setStage("post")}
       />
     );
   }
 
   if (stage === "post" && report) {
+    const notes = liveNotes(report);
     return (
       <Screen title={`${matchLabel(report.matchKey)} · ${report.team}`}>
         <div className="space-y-6">
           {report.noShow && (
             <p className="rounded-[var(--radius-card)] bg-raised p-4 text-[15px]">Marked as a no-show.</p>
+          )}
+          {notes.length > 0 && (
+            <section className="space-y-2">
+              <h2 className="text-[18px] font-bold">Live notes</h2>
+              {notes.map((note, i) => (
+                <div key={i} className="flex items-center gap-2 rounded-xl bg-card px-3 py-2">
+                  <span className="font-mono text-[14px] font-semibold text-area-ink">{clock(note.t)}</span>
+                  <p className="min-w-0 flex-1 wrap-anywhere">{note.body}</p>
+                  <Button
+                    variant="ghost"
+                    className="px-2"
+                    aria-label={`Remove note at ${clock(note.t)}`}
+                    onClick={() => setNotes(notes.filter((_, j) => j !== i))}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ))}
+            </section>
           )}
           {!report.noShow &&
             game.postMatch.map((f) => (
@@ -271,6 +296,7 @@ export function ScoutClient() {
   }
 
   if (stage === "done" && report) {
+    const notes = noteMoments([report]);
     return (
       <Screen title="Saved">
         <div className="space-y-5">
@@ -307,6 +333,13 @@ export function ScoutClient() {
               <Link href="/">Home</Link>
             </Button>
           </div>
+          {notes.length > 0 && (
+            <section className="rounded-[var(--radius-card)] bg-card p-4 shadow-[var(--shadow-soft)]">
+              <h2 className="text-[18px] font-bold">Live notes</h2>
+              <p className="mt-1 text-[14px] text-ink-2">Tap a time to replay it once the video is available.</p>
+              <NoteClips notes={notes} />
+            </section>
+          )}
         </div>
       </Screen>
     );
@@ -325,7 +358,7 @@ export function ScoutClient() {
     <Screen title="Scout a match">
       <div className="space-y-6">
         {draft && (
-          <div className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-tally/40 bg-tally-soft p-4">
+          <div className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-area-line bg-area-soft p-4">
             <p className="text-[15px]">
               Unfinished: <span className="font-mono">{matchLabel(draft.matchKey)}</span> · {draft.team}
             </p>
@@ -349,7 +382,7 @@ export function ScoutClient() {
               id="match"
               value={matchKey ?? ""}
               onChange={(e) => setMatchKey(e.target.value)}
-              className="tabular h-11 w-full rounded-[10px] border border-line-strong bg-card px-3 font-mono text-[16px]"
+              className="tabular h-11 w-full rounded-[12px] border border-line-strong bg-card px-3 font-mono text-[16px]"
             >
               {matches.map((m) => (
                 <option key={m.key} value={m.key}>
@@ -380,14 +413,14 @@ export function ScoutClient() {
                     "flex h-16 flex-col items-center justify-center rounded-[12px] border transition-colors",
                     on
                       ? red
-                        ? "border-red bg-red text-white"
-                        : "border-blue bg-blue text-white"
+                        ? "border-red-fill bg-red-fill text-white"
+                        : "border-blue-fill bg-blue-fill text-white"
                       : red
                         ? "border-red/20 bg-red-soft text-red-ink"
                         : "border-blue/20 bg-blue-soft text-blue-ink",
                   )}
                 >
-                  <span className="text-[12px] opacity-80">{stationLabel(s)}</span>
+                  <span className="text-[12px]">{stationLabel(s)}</span>
                   <span className="tabular font-mono text-[17px]">{t ?? "–"}</span>
                 </button>
               );
@@ -399,7 +432,7 @@ export function ScoutClient() {
               placeholder="Team number"
               value={manualTeam}
               onChange={(e) => setManualTeam(e.target.value.replace(/\D/g, ""))}
-              className="tabular mt-2 h-11 w-full rounded-[10px] border border-line-strong bg-card px-3 font-mono text-[16px]"
+              className="tabular mt-2 h-11 w-full rounded-[12px] border border-line-strong bg-card px-3 font-mono text-[16px]"
             />
           )}
           {team != null && !Number.isNaN(team) && (

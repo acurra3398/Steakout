@@ -182,14 +182,14 @@ function TeamRows({
   flat?: boolean;
 }) {
   return (
-    <ul className={cn("divide-y divide-line", !flat && "overflow-hidden rounded-[var(--radius-card)] border border-line bg-card")}>
+    <ul className={cn("divide-y divide-line", !flat && "overflow-hidden rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)]")}>
       {teams.map((t) => (
         <li key={t.team}>
           <Link
             href={`/prescout?n=${t.team}`}
             className={cn("flex min-h-16 items-center gap-3 py-2.5 transition-colors hover:bg-raised", flat ? "px-1" : "px-4")}
           >
-            <span className="tabular w-14 shrink-0 font-mono text-[17px]">{t.team}</span>
+            <span className="figure w-16 shrink-0 text-[20px]">{t.team}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[15px]">{t.name}</span>
               <span className="tabular block truncate text-[13px] text-ink-3">
@@ -258,7 +258,7 @@ function Briefs({
           const owner = index.byMatch.get(m.key);
           const count = noteCount.get(m.key) ?? 0;
           return (
-            <li key={m.key} className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-card">
+            <li key={m.key} className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)]">
               <Link href={`/prescout?m=${m.key}`} className="block px-4 pt-3 pb-2 transition-colors hover:bg-raised">
                 <div className="flex items-baseline gap-3">
                   <span className="tabular font-mono text-[17px]">{matchLabel(m.key)}</span>

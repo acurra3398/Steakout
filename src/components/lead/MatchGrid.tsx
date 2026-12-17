@@ -31,7 +31,7 @@ export function MatchGrid({
           <span
             key={s}
             role="columnheader"
-            className={cn("text-center text-[12px] font-medium", red(s) ? "text-red-ink" : "text-blue-ink")}
+            className={cn("justify-self-center rounded-full px-2 text-center text-[12px] font-bold", red(s) ? "bg-red-soft text-red-ink" : "bg-blue-soft text-blue-ink")}
           >
             {red(s) ? "R" : "B"}
             {s.at(-1)}
@@ -42,8 +42,8 @@ export function MatchGrid({
         {rows.map((r) => (
           <div role="row" key={r.matchKey} className={cols}>
             <span role="rowheader" className="flex flex-col justify-center">
-              <span className={cn("tabular font-mono text-[13px]", r.ours && "font-medium")}>{matchLabel(r.matchKey)}</span>
-              {r.ours && <span className="text-[11px] leading-none text-tally-ink">686</span>}
+              <span className={cn("tabular font-mono text-[13px] font-semibold", r.ours && "text-brand-ink")}>{matchLabel(r.matchKey)}</span>
+              {r.ours && <span className="mt-0.5 w-fit rounded-full bg-brand-soft px-1.5 text-[11px] leading-4 font-bold text-brand-ink">686</span>}
             </span>
             {STATIONS.map((s) => (
               <div role="cell" key={s} className="min-w-0">
@@ -86,8 +86,8 @@ export function GridCell({
       aria-label={label}
       onClick={onClick}
       className={cn(
-        "relative flex h-[52px] w-full min-w-0 flex-col items-center justify-center rounded-[8px] border px-0.5 transition-[background-color,border-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97]",
-        tone === "filled" && "border-line bg-card hover:bg-raised",
+        "relative flex h-[52px] w-full min-w-0 flex-col items-center justify-center rounded-[10px] border px-0.5 transition-[background-color,border-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97]",
+        tone === "filled" && (red(station) ? "border-red/15 bg-red-soft/45 hover:bg-red-soft" : "border-blue/15 bg-blue-soft/50 hover:bg-blue-soft"),
         tone === "open" && "border-dashed border-line-strong bg-transparent hover:bg-raised",
         tone === "good" && "border-good/25 bg-good-soft",
         tone === "warn" && "border-warn/30 bg-warn-soft",
@@ -97,9 +97,9 @@ export function GridCell({
     >
       <span
         className={cn(
-          "tabular font-mono text-[11px] leading-4",
+          "tabular font-mono text-[11px] leading-4 font-semibold",
           red(station) ? "text-red-ink" : "text-blue-ink",
-          ours && "font-medium underline underline-offset-2",
+          ours && "font-bold underline underline-offset-2",
         )}
       >
         {team ?? "–"}
@@ -113,7 +113,7 @@ export function GridCell({
         {line}
       </span>
       {badge != null && (
-        <span className="tabular absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-ink px-1 text-[10px] leading-none text-white">
+        <span className="tabular absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-fill px-1 text-[11px] leading-none font-bold text-white ring-2 ring-card">
           {badge}
         </span>
       )}
@@ -124,9 +124,9 @@ export function GridCell({
 /** A small "Name 9" count, for who has how many matches. */
 export function CountChip({ name, n, dim }: { name: string; n: number; dim?: boolean }) {
   return (
-    <span className={cn("tabular inline-flex h-7 items-center gap-1.5 rounded-full border border-line bg-card px-2.5 text-[13px]", dim && "text-ink-3")}>
+    <span className={cn("tabular inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium", dim ? "bg-raised text-ink-3" : "bg-area-soft text-ink")}>
       {name}
-      <span className="text-ink-3">{n}</span>
+      <span className={cn("font-bold", dim ? "text-ink-3" : "text-area-ink")}>{n}</span>
     </span>
   );
 }

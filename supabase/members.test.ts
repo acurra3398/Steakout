@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 // members.ts is server-only; the marker package throws outside the server bundle.
 vi.mock("server-only", () => ({}));
 
-const { cleanName, createRateLimiter, hashCode, memberFromRow, normalizeCode, slackProfile, verifyCode } = await import(
+const { cleanName, createRateLimiter, hashCode, isTeamWorkspace, memberFromRow, normalizeCode, slackProfile, verifyCode } = await import(
   "@/lib/server/members"
 );
 
@@ -88,7 +88,16 @@ describe("Slack identity", () => {
         custom_claims: { "https://slack.com/team_id": "T0686" },
       }),
     );
-    expect(profile).toEqual({ teamId: "T0686", name: "Sam Lee", avatarUrl: "https://avatars.slack-edge.com/sam.png" });
+    expect(profile).toEqual({ teamId: "T0686", teamDomain: null, name: "Sam Lee", avatarUrl: "https://avatars.slack-edge.com/sam.png" });
+  });
+
+  it("accepts the exact workspace claim, giving a configured ID precedence", () => {
+    const claims = { "https://slack.com/team_domain": "team-686", "https://slack.com/team_id": "T0686" };
+    const profile = slackProfile(slackUser({ custom_claims: claims }))!;
+    expect(isTeamWorkspace(profile, "")).toBe(true);
+    expect(isTeamWorkspace(profile, "TOTHER")).toBe(false);
+    expect(isTeamWorkspace({ ...profile, teamDomain: "team-686.other" }, "")).toBe(false);
+    expect(isTeamWorkspace(slackProfile(slackUser({}, claims))!, "")).toBe(false);
   });
 
   it("never trusts user_metadata, which users can edit", () => {

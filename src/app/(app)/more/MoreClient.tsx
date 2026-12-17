@@ -8,7 +8,7 @@ import { QrShow } from "@/components/qr/QrShow";
 import { Screen } from "@/components/shell/AppShell";
 import { useSync } from "@/components/shell/SyncStatus";
 import { Button } from "@/components/ui/button";
-import { db } from "@/lib/db";
+import { db, withoutDirty } from "@/lib/db";
 import { relTime } from "@/lib/format";
 import { useNow } from "@/lib/hooks";
 import type { SyncedTable } from "@/lib/model";
@@ -19,10 +19,13 @@ import { signOut } from "@/lib/supabase";
 import { DemoPanel } from "@/components/shell/DemoPanel";
 import { syncNow } from "@/lib/sync";
 
-function Row({ href, icon: Icon, label }: { href: string; icon: LucideIcon; label: string }) {
+/** A link to another area, its icon on a tile in that area's color. */
+function Row({ href, icon: Icon, label, area }: { href: string; icon: LucideIcon; label: string; area: string }) {
   return (
-    <Link href={href} className="flex h-12 items-center gap-3 px-4 text-[15px] transition-colors hover:bg-raised">
-      <Icon className="size-[18px] text-ink-3" strokeWidth={1.5} />
+    <Link href={href} data-area={area} className="flex h-14 items-center gap-3 px-4 text-[16px] font-semibold transition-colors hover:bg-area-soft">
+      <span className="flex size-9 items-center justify-center rounded-[10px] bg-area-fill text-area-on shadow-[var(--shadow-press)]">
+        <Icon className="size-[18px]" strokeWidth={2} />
+      </span>
       {label}
     </Link>
   );
@@ -47,8 +50,7 @@ export function MoreClient() {
     for (const table of tables) {
       for (const r of await db.table_(table).where("dirty").equals(1).toArray()) {
         if (table === "reports" && r.submittedAt == null) continue;
-        const { dirty: _d, ...record } = r;
-        items.push({ table, record });
+        items.push({ table, record: withoutDirty(r) });
       }
     }
     return items;
@@ -57,22 +59,22 @@ export function MoreClient() {
   return (
     <Screen title="More">
       <div className="space-y-6">
-        <nav className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-card lg:hidden">
-          <Row href="/pit" icon={Wrench} label="Pit scouting" />
+        <nav className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)] lg:hidden">
+          <Row href="/pit" icon={Wrench} label="Pit scouting" area="pit" />
           <div className="border-t border-line" />
-          <Row href="/prescout" icon={ScanSearch} label="Pre-scouting" />
+          <Row href="/prescout" icon={ScanSearch} label="Pre-scouting" area="prescout" />
           {isLead && (
             <>
               <div className="border-t border-line" />
-              <Row href="/lead" icon={ClipboardList} label="Head scout" />
+              <Row href="/lead" icon={ClipboardList} label="Head scout" area="lead" />
               <div className="border-t border-line" />
-              <Row href="/scan" icon={QrCode} label="Scan codes" />
+              <Row href="/scan" icon={QrCode} label="Scan codes" area="lead" />
             </>
           )}
         </nav>
 
-        <section id="codes" className="rounded-[var(--radius-card)] border border-line bg-card p-5">
-          <h2 className="text-[17px] font-medium">Waiting to send</h2>
+        <section id="codes" className="rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)] p-5">
+          <h2 className="text-[18px] leading-6 font-bold">Waiting to send</h2>
           <p className="mt-1 text-[14px] text-ink-2">
             {unsent?.length
               ? `${unsent.length} ${unsent.length === 1 ? "thing" : "things"} from this device haven't reached the team.`
@@ -99,10 +101,10 @@ export function MoreClient() {
           </p>
         </section>
 
-        <section className="rounded-[var(--radius-card)] border border-line bg-card p-5">
-          <h2 className="text-[17px] font-medium">Field view</h2>
+        <section className="rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)] p-5">
+          <h2 className="text-[18px] leading-6 font-bold">Field view</h2>
           <p className="mt-1 text-[14px] text-ink-2">Which end red is on from where you sit.</p>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 grid gap-2 min-[380px]:flex">
             {[true, false].map((v) => (
               <Button key={String(v)} variant={redLeft === v ? "default" : "secondary"} onClick={() => setRedLeft(v)}>
                 Red on the {v ? "left" : "right"}
@@ -113,10 +115,10 @@ export function MoreClient() {
 
         <DemoPanel currentId={member.id} />
 
-        <section className="rounded-[var(--radius-card)] border border-line bg-card p-5">
-          <h2 className="text-[17px] font-medium">{member.name}</h2>
+        <section className="rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)] p-5">
+          <h2 className="text-[18px] leading-6 font-bold">{member.name}</h2>
           <p className="mt-1 text-[14px] text-ink-2">
-            {member.role === "lead" ? "Head scout" : "Scout"} · signed in with {member.via === "slack" ? "Slack" : "the team code"}
+            {member.role === "lead" ? "Head scout" : "Scout"} · joined with {member.via === "slack" ? "Slack" : "the team code"}
           </p>
           {persisted === false && (
             <p className="mt-3 text-[13px] text-ink-3">

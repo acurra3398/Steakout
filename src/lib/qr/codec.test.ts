@@ -43,6 +43,13 @@ function shuffle<T>(list: T[], seed: number): T[] {
 }
 
 describe("encodeRecords + assembler", () => {
+  it("keeps live note timestamps separate from taps and post-match text", () => {
+    const report = makeReport(15);
+    report.fields.liveNotes = [{ t: 215, body: "Got stuck under the trench" }];
+    const records = [{ table: "reports" as const, record: report }];
+    expect(complete(scanAll(encodeRecords(records)).last).records).toEqual(records);
+  });
+
   it("round-trips a large report in one code", () => {
     const report = makeReport(200, 11);
     const codes = encodeRecords([{ table: "reports", record: report }]);

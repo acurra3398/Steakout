@@ -43,7 +43,7 @@ export function AlertsPrompt({ headsUpMin }: { headsUpMin: number }) {
 
   return (
     <NexusCard>
-      <h2 className="text-[17px] font-medium">{title}</h2>
+      <h2 className="text-[18px] leading-6 font-bold">{title}</h2>
       <p className="mt-1 text-[14px] text-ink-2">{body}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         {push.state === "off" && (

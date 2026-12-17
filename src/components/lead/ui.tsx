@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 /** A card on the head scout page. */
 export function Card({ children, className, id }: { children: ReactNode; className?: string; id?: string }) {
   return (
-    <section id={id} className={cn("rounded-[var(--radius-card)] border border-line bg-card p-5", className)}>
+    <section id={id} className={cn("rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-soft)]", className)}>
       {children}
     </section>
   );
@@ -17,18 +17,18 @@ export function Card({ children, className, id }: { children: ReactNode; classNa
 export function CardTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <h2 className="text-[17px] font-medium">{children}</h2>
-      {aside && <div className="tabular shrink-0 text-[13px] text-ink-3">{aside}</div>}
+      <h2 className="text-[18px] leading-6 font-bold">{children}</h2>
+      {aside && <div className="tabular shrink-0 text-[13px] font-medium text-ink-2">{aside}</div>}
     </div>
   );
 }
 
 /** Big text input: 16px text so iPhone doesn't zoom in. */
 export const inputClass =
-  "h-11 w-full min-w-0 rounded-[10px] border border-line-strong bg-card px-3 text-[16px] transition-colors outline-none placeholder:text-ink-3 focus-visible:border-ink";
+  "h-11 w-full min-w-0 rounded-[12px] border border-line-strong bg-card px-3 text-[16px] transition-colors outline-none placeholder:text-ink-3 focus-visible:border-area focus-visible:ring-3 focus-visible:ring-area/20";
 
 export const selectClass =
-  "tabular h-11 w-full min-w-0 rounded-[10px] border border-line-strong bg-card px-3 font-mono text-[16px]";
+  "tabular h-11 w-full min-w-0 rounded-[12px] border border-line-strong bg-card px-3 font-mono text-[16px]";
 
 /** A toggle chip, 44 px tall. */
 export function Chip({
@@ -51,8 +51,8 @@ export function Chip({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "h-11 rounded-[10px] border px-4 text-[15px] transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:opacity-50",
-        on ? "border-ink bg-ink text-white" : "border-line bg-card text-ink hover:bg-raised",
+        "h-11 rounded-[12px] border px-4 text-[15px] transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:opacity-50",
+        on ? "border-primary bg-primary font-semibold text-primary-foreground shadow-[var(--shadow-press)]" : "border-line-strong bg-card text-ink hover:border-area-line hover:bg-area-soft",
         className,
       )}
     >
@@ -80,17 +80,17 @@ export function Stepper({
   format?: (v: number) => string;
 }) {
   const btn =
-    "flex size-11 items-center justify-center rounded-[10px] border border-line bg-card text-ink-2 transition-[background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-raised active:scale-[0.97] disabled:opacity-40";
+    "flex size-11 items-center justify-center rounded-[12px] bg-area-soft text-area-ink transition-[background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-[color-mix(in_oklab,var(--area-soft),var(--area)_12%)] active:scale-[0.95] disabled:opacity-40";
   return (
     <div className="flex items-center gap-2" role="group" aria-label={label}>
       <button type="button" className={btn} aria-label={`Less ${label.toLowerCase()}`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - step))}>
-        <Minus className="size-[18px]" strokeWidth={1.5} />
+        <Minus className="size-[18px]" strokeWidth={2.25} />
       </button>
-      <span className="tabular min-w-12 text-center font-mono text-[17px]" aria-live="polite">
+      <span className="figure min-w-12 text-center text-[22px]" aria-live="polite">
         {format(value)}
       </span>
       <button type="button" className={btn} aria-label={`More ${label.toLowerCase()}`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + step))}>
-        <Plus className="size-[18px]" strokeWidth={1.5} />
+        <Plus className="size-[18px]" strokeWidth={2.25} />
       </button>
     </div>
   );
@@ -100,7 +100,7 @@ export function Stepper({
 export function Problem({ children, className }: { children: ReactNode; className?: string }) {
   if (!children) return null;
   return (
-    <p role="status" className={cn("rounded-[10px] bg-warn-soft px-3 py-2.5 text-[14px] text-warn-ink", className)}>
+    <p role="status" className={cn("rounded-[12px] bg-warn-soft px-3 py-2.5 text-[14px] text-warn-ink", className)}>
       {children}
     </p>
   );
@@ -136,7 +136,7 @@ export function Sheet({
     <Drawer open={open} onOpenChange={onOpenChange} repositionInputs={false}>
       <DrawerContent className="data-[vaul-drawer-direction=bottom]:max-h-[88dvh] sm:mx-auto sm:max-w-lg sm:rounded-t-[18px]">
         <DrawerHeader className="px-5 pt-3 pb-2 text-left group-data-[vaul-drawer-direction=bottom]/drawer-content:text-left">
-          <DrawerTitle className="text-[17px] font-medium text-ink">{title}</DrawerTitle>
+          <DrawerTitle className="font-display text-[18px] font-bold text-ink">{title}</DrawerTitle>
           {description ? (
             <DrawerDescription className="text-[14px] text-ink-2">{description}</DrawerDescription>
           ) : (
@@ -153,7 +153,7 @@ export function Sheet({
 /** Small grey label above a group. */
 export function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
   return (
-    <label htmlFor={htmlFor} className="block text-[13px] text-ink-3">
+    <label htmlFor={htmlFor} className="block text-[13px] font-semibold text-ink-2">
       {children}
     </label>
   );
@@ -176,7 +176,7 @@ export function TextButton({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={cn("h-11 rounded-[10px] px-3 text-[14px] text-ink-2 underline underline-offset-4 disabled:opacity-40", className)}
+      className={cn("h-11 rounded-[12px] px-3 text-[14px] text-ink-2 underline underline-offset-4 disabled:opacity-40", className)}
     >
       {children}
     </button>
@@ -202,8 +202,8 @@ export function OnOff({
       aria-label={label}
       onClick={onClick}
       className={cn(
-        "h-11 w-24 shrink-0 rounded-[10px] border text-[15px] transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97]",
-        on ? "border-good/30 bg-good-soft text-good-ink" : "border-line bg-card text-ink-2 hover:bg-raised",
+        "h-11 w-24 shrink-0 rounded-[12px] border text-[15px] transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97]",
+        on ? "border-good/40 bg-good-soft font-semibold text-good-ink" : "border-line-strong bg-card text-ink-2 hover:bg-raised",
       )}
     >
       {children}
@@ -217,7 +217,7 @@ export function RowButton({ children, onClick, className }: { children: ReactNod
     <button
       type="button"
       onClick={onClick}
-      className={cn("flex min-h-16 w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-raised", className)}
+      className={cn("flex min-h-16 w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-area-soft", className)}
     >
       {children}
     </button>

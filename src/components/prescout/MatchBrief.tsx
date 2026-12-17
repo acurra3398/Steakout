@@ -84,7 +84,7 @@ export function MatchBrief({
 
       {groups.map((g) => (
         <section key={g.title} className="space-y-2">
-          <h2 className="text-[17px] font-medium">{g.title}</h2>
+          <h2 className="text-[18px] leading-6 font-bold">{g.title}</h2>
           {g.teams.map((t) => (
             <BriefTeam
               key={t}
@@ -168,7 +168,7 @@ function BriefTeam({
       <div className="flex items-baseline gap-2">
         <Link
           href={`/prescout?n=${team}`}
-          className={cn("tabular font-mono text-[17px] underline-offset-4 hover:underline", color === "red" ? "text-red-ink" : "text-blue-ink")}
+          className={cn("figure text-[20px] underline-offset-4 hover:underline", color === "red" ? "text-red-ink" : "text-blue-ink")}
         >
           {team}
         </Link>

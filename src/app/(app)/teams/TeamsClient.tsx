@@ -83,6 +83,15 @@ export function TeamsClient() {
         <div className="lg:hidden">
           <SortBar options={OPTIONS} current={option.key} reverse={reverse} onChange={changeSort} />
         </div>
+        {selecting && (
+          <CompareBar
+            selected={selected}
+            onCancel={() => {
+              setSelecting(false);
+              setSelected([]);
+            }}
+          />
+        )}
         {rows.length === 0 ? (
           <p className="py-8 text-center text-[14px] text-ink-2">No team matches &ldquo;{query.trim()}&rdquo;</p>
         ) : (
@@ -108,17 +117,7 @@ export function TeamsClient() {
             />
           </>
         )}
-        {selecting && <div className="h-20" />}
       </div>
-      {selecting && (
-        <CompareBar
-          selected={selected}
-          onCancel={() => {
-            setSelecting(false);
-            setSelected([]);
-          }}
-        />
-      )}
     </Screen>
   );
 }

@@ -51,7 +51,7 @@ export const Report = z.object({
   /** Wall clock (ms) when the scout pressed Start. */
   startedAt: z.number(),
   taps: z.array(Tap),
-  /** Answers to the game's pre- and post-match fields. */
+  /** Pre- and post-match answers, plus optional liveNotes (see live-notes.ts). */
   fields: z.record(z.string(), z.unknown()),
   noShow: z.boolean(),
   createdAt: z.number(),

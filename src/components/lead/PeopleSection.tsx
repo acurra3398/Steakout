@@ -4,14 +4,13 @@ import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { isDemo } from "@/lib/demo";
 import { mergeRemote } from "@/lib/db";
-import { useEventKey } from "@/lib/event";
-import { useNow } from "@/lib/hooks";
 import type { Member, Role } from "@/lib/model";
 import { useMember } from "@/lib/session";
 import { setTeamCode, updateMember } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
-import { hereToday, serverError, useCheckins, useMembers, useOnline } from "./data";
+import { serverError, useMembers, useOnline } from "./data";
 import { Card, CardTitle, Label, OfflineNote, Problem, Sheet, inputClass } from "./ui";
 
 const DEMO_PEOPLE = "Demo mode has no server, so people and the team code can't change here. Set up Supabase to use this (see SETUP.md).";
@@ -41,16 +40,12 @@ const roleName = (r: Role) => (r === "lead" ? "Head scout" : "Scout");
 export function PeopleSection() {
   const { member: me } = useMember();
   const members = useMembers();
-  const eventKey = useEventKey();
-  const checkins = useCheckins(eventKey);
   const online = useOnline();
-  const now = useNow();
   const [openId, setOpenId] = useState<string | null>(null);
   const [showRemoved, setShowRemoved] = useState(false);
 
   const active = (members ?? []).filter((m) => !m.removedAt);
   const removed = (members ?? []).filter((m) => m.removedAt);
-  const here = new Set((checkins ?? []).filter((c) => hereToday(c, now)).map((c) => c.scoutId));
   const leads = active.filter((m) => m.role === "lead").length;
   const open = members?.find((m) => m.id === openId) ?? null;
 
@@ -77,7 +72,6 @@ export function PeopleSection() {
                   </span>
                   <span className="block text-[13px] text-ink-3">
                     {roleName(m.role)} · {m.via === "slack" ? "Slack" : "team code"}
-                    {here.has(m.id) && <span className="text-good-ink"> · here today</span>}
                   </span>
                 </span>
                 <ChevronRight className="size-[18px] shrink-0 text-ink-3" strokeWidth={1.5} />
@@ -123,7 +117,7 @@ export function PeopleSection() {
   );
 }
 
-function PersonSheet({
+export function PersonSheet({
   person,
   isMe,
   online,
@@ -151,7 +145,9 @@ function PersonSheet({
     setBusy(true);
     setProblem(null);
     try {
-      const updated = await updateMember({ id: person.id, ...c });
+      const updated = isDemo() && c.role && !isMe
+        ? { ...person, role: c.role, updatedAt: Date.now() }
+        : await updateMember({ id: person.id, ...c });
       // The server owns members; keep its answer so the list updates before the next sync.
       await mergeRemote("members", updated);
       toast.success(done);

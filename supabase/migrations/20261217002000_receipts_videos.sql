@@ -7,6 +7,7 @@
 -- members may only update a row they set themselves, so they can retry or fix their own
 -- link but never replace a TBA video or one a lead set.
 
+drop policy if exists "members add a match video" on public.match_videos;
 create policy "members add a match video" on public.match_videos
   for insert to authenticated
   with check (
@@ -15,6 +16,7 @@ create policy "members add a match video" on public.match_videos
     and source = 'manual'
   );
 
+drop policy if exists "members change their own match video" on public.match_videos;
 create policy "members change their own match video" on public.match_videos
   for update to authenticated
   using (

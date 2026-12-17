@@ -48,7 +48,8 @@ export function SyncStatus({ className, compact }: { className?: string; compact
       onClick={() => void syncNow()}
       title={s.error ?? label}
       className={cn(
-        "inline-flex h-8 items-center gap-2 rounded-md px-2 text-[13px] text-ink-2 transition-colors hover:bg-raised",
+        "inline-flex h-11 items-center gap-2 rounded-md px-2 text-[13px] text-ink-2 transition-colors hover:bg-raised",
+        compact && "-mr-2.5 w-11 shrink-0 justify-center",
         className,
       )}
     >

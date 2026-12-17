@@ -1,5 +1,6 @@
 "use client";
 
+import { BellRing } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useOnline, useMembers, serverError, shortNames } from "@/components/lead/data";
@@ -24,7 +25,7 @@ const HEADS_UP = [5, 10, 15, 20, 30];
 /** The head scout tool, ready to drop into <LeadSections>. */
 export function NexusLeadSection() {
   return (
-    <LeadSection id="nexus" title="FRC Nexus and alerts" summary={<NexusSummary />}>
+    <LeadSection id="nexus" title="FRC Nexus and alerts" summary={<NexusSummary />} icon={BellRing} hue="blue">
       <NexusSettings />
     </LeadSection>
   );
@@ -190,7 +191,7 @@ export function NexusSettings() {
           NEXUS_WEBHOOK_TOKEN. Then alerts go out even when nobody has Steakout open.
         </p>
         <div className="mt-3 flex gap-2">
-          <code className="flex h-11 min-w-0 flex-1 items-center truncate rounded-[10px] bg-sunken px-3 font-mono text-[13px]">
+          <code className="flex h-11 min-w-0 flex-1 items-center truncate rounded-[12px] bg-sunken px-3 font-mono text-[13px]">
             {webhookUrl}
           </code>
           <Button

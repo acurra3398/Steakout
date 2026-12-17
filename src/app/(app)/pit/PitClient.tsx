@@ -28,7 +28,7 @@ export function PitClient() {
     return (
       <Screen title={title} back={back}>
         <Card>
-          <h2 className="text-[17px] font-medium">{eventKey ? "Event not on this phone yet" : "No event yet"}</h2>
+          <h2 className="text-[18px] leading-6 font-bold">{eventKey ? "Event not on this phone yet" : "No event yet"}</h2>
           <p className="mt-1 text-[14px] text-ink-2">
             {eventKey
               ? "Download it from Home while you have internet. Pit scouting then works offline."

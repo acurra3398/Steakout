@@ -5,9 +5,9 @@ import type { FormField } from "@/game/types";
 import { cn } from "@/lib/utils";
 
 const chip =
-  "h-11 rounded-[10px] border px-4 text-[15px] transition-[background-color,border-color,color] duration-150 ease-[var(--ease-out)]";
+  "h-11 rounded-[12px] border px-4 text-[15px] transition-[background-color,border-color,color] duration-150 ease-[var(--ease-out)]";
 const chipOff = "border-line bg-card text-ink hover:bg-raised";
-const chipOn = "border-ink bg-ink text-white";
+const chipOn = "border-primary bg-primary text-primary-foreground";
 
 /** One field from the game config, drawn as a big touch control. */
 export function FormFieldInput({
@@ -103,7 +103,7 @@ export function FormFieldInput({
           <input
             id={id}
             inputMode="numeric"
-            className="tabular h-11 w-20 rounded-[10px] border border-line-strong bg-card text-center font-mono text-[17px]"
+            className="tabular h-11 w-20 rounded-[12px] border border-line-strong bg-card text-center font-mono text-[17px]"
             value={value == null ? "" : String(value)}
             onChange={(e) => {
               const n = e.target.value === "" ? null : Number(e.target.value.replace(/\D/g, ""));
@@ -149,14 +149,14 @@ export function FormFieldInput({
           <textarea
             id={id}
             rows={3}
-            className="w-full rounded-[10px] border border-line-strong bg-card px-3 py-2.5 text-[16px] leading-6"
+            className="w-full rounded-[12px] border border-line-strong bg-card px-3 py-2.5 text-[16px] leading-6"
             value={(value as string) ?? ""}
             onChange={(e) => onChange(e.target.value)}
           />
         ) : (
           <input
             id={id}
-            className="h-11 w-full rounded-[10px] border border-line-strong bg-card px-3 text-[16px]"
+            className="h-11 w-full rounded-[12px] border border-line-strong bg-card px-3 text-[16px]"
             value={(value as string) ?? ""}
             onChange={(e) => onChange(e.target.value)}
           />

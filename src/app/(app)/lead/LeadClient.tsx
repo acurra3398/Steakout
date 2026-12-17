@@ -1,10 +1,10 @@
 "use client";
 
+import { CalendarDays, Flag, Grid3x3, ListChecks, ScanSearch, UserCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AssignSection, AssignSummary } from "@/components/lead/AssignSection";
 import { CoverageSection, CoverageSummary } from "@/components/lead/CoverageSection";
-import { DaysLeadSection } from "@/components/days/DaysSection";
 import { NexusLeadSection } from "@/components/nexus/NexusSettings";
 import { EventSection, EventSummary } from "@/components/lead/EventSection";
 import { HereSection, HereSummary } from "@/components/lead/HereSection";
@@ -21,27 +21,26 @@ import { useMember } from "@/lib/session";
 const TITLES: Record<string, string> = {
   event: "Event",
   people: "People",
-  here: "Here today",
+  here: "Event roster",
   assign: "Assignments",
   coverage: "Coverage",
   review: "Review",
   nexus: "FRC Nexus and alerts",
-  days: "Scouting days",
 };
 
 export function LeadClient() {
   const { isLead } = useMember();
   const params = useSearchParams();
   const settings = useSettings();
-  const tab = params.get("tab");
+  const tab = params.get("tab") === "days" ? "here" : params.get("tab");
   const report = tab === "review" ? params.get("report") : null;
   const scout = tab === "review" ? params.get("scout") : null;
 
   if (!isLead) {
     return (
       <Screen title="Head scout">
-        <section className="rounded-[var(--radius-card)] border border-line bg-card p-5">
-          <h2 className="text-[17px] font-medium">Only head scouts</h2>
+        <section className="rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)] p-5">
+          <h2 className="text-[18px] leading-6 font-bold">Only head scouts</h2>
           <p className="mt-1 text-[14px] text-ink-2">
             This page sets the event, assignments and corrections for the team. Ask a head scout if something needs changing.
           </p>
@@ -61,26 +60,25 @@ export function LeadClient() {
   return (
     <Screen title={title} back={back} wide>
       <LeadSections tab={tab} fallback={fallback}>
-        <LeadSection id="event" title="Event" summary={<EventSummary />}>
+        <LeadSection id="event" title="Event" summary={<EventSummary />} icon={CalendarDays} hue="gold">
           <EventSection />
         </LeadSection>
-        <LeadSection id="here" title="Here today" summary={<HereSummary />}>
+        <LeadSection id="here" title="Event roster" summary={<HereSummary />} icon={UserCheck} hue="good">
           <HereSection />
         </LeadSection>
-        <LeadSection id="assign" title="Assignments" summary={<AssignSummary />}>
+        <LeadSection id="assign" title="Assignments" summary={<AssignSummary />} icon={ListChecks} hue="brand">
           <AssignSection />
         </LeadSection>
-        <LeadSection id="coverage" title="Coverage" summary={<CoverageSummary />}>
+        <LeadSection id="coverage" title="Coverage" summary={<CoverageSummary />} icon={Grid3x3} hue="cyan">
           <CoverageSection />
         </LeadSection>
-        <LeadSection id="review" title="Review" summary={<ReviewSummary />}>
+        <LeadSection id="review" title="Review" summary={<ReviewSummary />} icon={Flag} hue="orange">
           {report ? <ReportReview key={report} reportId={report} /> : <ReviewSection scout={scout} />}
         </LeadSection>
         {/* Nexus section */}
         <NexusLeadSection />
-        <DaysLeadSection />
-        <LeadSection id="prescout" title="Pre-scouting" summary="Split teams among scouts" href="/prescout" />
-        <LeadSection id="people" title="People" summary={<PeopleSummary />}>
+        <LeadSection id="prescout" title="Pre-scouting" summary="Split teams among scouts" href="/prescout" icon={ScanSearch} hue="lime" />
+        <LeadSection id="people" title="People" summary={<PeopleSummary />} icon={Users} hue="violet">
           <PeopleSection />
         </LeadSection>
       </LeadSections>

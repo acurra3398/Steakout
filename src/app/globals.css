@@ -3,52 +3,102 @@
 @import "shadcn/tailwind.css";
 
 /*
- * Steakout design tokens. Direction: an instant-replay booth.
- * Quiet graphite chrome; color belongs to the field map, the alliance colors,
- * trust dots and the amber "tally" timecode chips. Light theme only.
+ * Steakout design tokens. Direction: game day. Light, bright and colorful.
  *
- * Our names: page, card, raised, sunken, ink, ink-2, ink-3, line, tally, red, blue, good, warn, bad.
- * shadcn's names (background, primary, accent, muted...) are mapped onto the same ramp below,
- * so shadcn components and our own read as one system. In shadcn, "accent" is a subtle
- * hover grey, not our amber: use `tally` for the amber.
+ * - Brand blue is the app's own color: primary buttons, the timecode chips (the signature)
+ *   and Scout.
+ * - Every area has its own hue, used for its nav icon, its page header tint and its primary
+ *   actions: Scout pink, Teams cyan, Pick list violet, Pit orange, Pre-scout lime, Head scout gold.
+ * - Alliance red and blue and trust green, yellow and red keep their meaning everywhere.
+ *
+ * Each hue comes in five steps:
+ *   X        vivid: icons, dots, bars, big figures (3:1 or better on white)
+ *   X-fill   solid fills; text on it is white, except gold and lime (ink)
+ *   X-ink    text on white and on X-soft (4.5:1 or better)
+ *   X-soft   tinted surfaces: chips, badges, card headers
+ *   X-line   tinted borders
+ *
+ * "area" (bg-area-fill, text-area-ink, bg-area-soft...) is whichever hue the current page uses.
+ * It comes from data-area, set by AppShell and Screen. shadcn's primary and ring follow it,
+ * so <Button> takes the page's color.
  */
 @theme {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-display: var(--font-bricolage), var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 
-  /* Graphite ramp */
-  --color-page: #fafafa;
+  /* Surfaces and text: a cool light ramp so color reads */
+  --color-page: #f3f4f9;
   --color-card: #ffffff;
-  --color-raised: #f4f4f5;
-  --color-sunken: #ededee;
-  --color-ink: #171717;
-  --color-ink-2: #525252;
-  --color-ink-3: #737373;
-  --color-line: rgb(23 23 23 / 0.08);
-  --color-line-strong: rgb(23 23 23 / 0.16);
+  --color-raised: #eef0f6;
+  --color-sunken: #e3e6ef;
+  --color-ink: #141726;
+  --color-ink-2: #474d66;
+  --color-ink-3: #585e75;
+  --color-line: rgb(20 23 38 / 0.08);
+  --color-line-strong: rgb(20 23 38 / 0.17);
 
-  /* Tally: the light on a replay deck. Fill with ink text; tally-ink for text on light surfaces. */
-  --color-tally: #f2b705;
-  --color-tally-soft: #fdf3d0;
-  --color-tally-ink: #7a5200;
+  /* Brand blue: primary actions, timecode chips */
+  --color-brand: #2563eb;
+  --color-brand-fill: #1d4ed8;
+  --color-brand-ink: #1e40af;
+  --color-brand-soft: #e5efff;
+  --color-brand-line: #adccff;
 
-  /* Alliances */
-  --color-red: #d0393b;
-  --color-red-soft: #fbe9e9;
-  --color-red-ink: #a3262a;
-  --color-blue: #2a64d1;
-  --color-blue-soft: #e6eefb;
-  --color-blue-ink: #1d4a9e;
+  /* Teams: cyan */
+  --color-cyan: #0891b2;
+  --color-cyan-fill: #0e7490;
+  --color-cyan-ink: #0e5c72;
+  --color-cyan-soft: #dcf3f8;
+  --color-cyan-line: #a3dbe8;
+
+  /* Pick list: violet */
+  --color-violet: #7c3aed;
+  --color-violet-fill: #6d28d9;
+  --color-violet-ink: #5b21b6;
+  --color-violet-soft: #efe9ff;
+  --color-violet-line: #cfc0fb;
+
+  /* Pit: orange */
+  --color-orange: #ea580c;
+  --color-orange-fill: #cc4409;
+  --color-orange-ink: #9a3412;
+  --color-orange-soft: #ffecdd;
+  --color-orange-line: #fcc6a0;
+
+  /* Pre-scout: lime (fill takes ink text) */
+  --color-lime: #5f9a0c;
+  --color-lime-fill: #8bd11c;
+  --color-lime-ink: #3d5f10;
+  --color-lime-soft: #ecf7d6;
+  --color-lime-line: #c2e388;
+
+  /* Head scout: gold (fill takes ink text) */
+  --color-gold: #b07600;
+  --color-gold-fill: #ffc21a;
+  --color-gold-ink: #7d5000;
+  --color-gold-soft: #fff3cf;
+  --color-gold-line: #f8d675;
+
+  /* Alliances: saturated and unmistakable */
+  --color-red: #e02d3c;
+  --color-red-fill: #c81e2d;
+  --color-red-soft: #fde6e8;
+  --color-red-ink: #a3172a;
+  --color-blue: #1f6feb;
+  --color-blue-fill: #1a5fd0;
+  --color-blue-soft: #e3edfe;
+  --color-blue-ink: #1849a6;
 
   /* Trust and status */
   --color-good: #16a34a;
-  --color-good-soft: #e6f6ec;
-  --color-good-ink: #11743a;
-  --color-warn: #ca8a04;
-  --color-warn-soft: #fbf3dc;
-  --color-warn-ink: #7f5703;
+  --color-good-soft: #dff5e7;
+  --color-good-ink: #116b35;
+  --color-warn: #eab308;
+  --color-warn-soft: #fdf3d1;
+  --color-warn-ink: #7a5300;
   --color-bad: #dc2626;
-  --color-bad-soft: #fdeaea;
+  --color-bad-soft: #fde8e8;
   --color-bad-ink: #a51d1d;
 
   /* Field map materials */
@@ -56,39 +106,120 @@
   --color-carpet-line: #cfd3cb;
   --color-fuel: #f2c614;
 
-  --radius-control: 10px;
-  --radius-card: 14px;
-  --radius-panel: 18px;
+  --radius-control: 12px;
+  --radius-card: 18px;
+  --radius-panel: 22px;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.05);
-  --shadow-float: 0 8px 24px rgb(0 0 0 / 0.08);
+  --shadow-soft: 0 1px 2px rgb(20 23 38 / 0.06), 0 2px 8px -2px rgb(20 23 38 / 0.06);
+  --shadow-float: 0 10px 30px -6px rgb(20 23 38 / 0.18), 0 2px 6px rgb(20 23 38 / 0.06);
+  /* The lip under a pressable fill; it flattens on press. */
+  --shadow-press: inset 0 -2px 0 rgb(0 0 0 / 0.14), 0 1px 2px rgb(20 23 38 / 0.1);
+  --shadow-pressed: inset 0 -1px 0 rgb(0 0 0 / 0.14);
 }
 
-/* shadcn's semantic variables, pointed at our ramp. */
+/* The current area's hue. Brand blue unless a page says otherwise. */
+:root,
+[data-area="home"],
+[data-area="more"] {
+  --area: var(--color-brand);
+  --area-fill: var(--color-brand-fill);
+  --area-ink: var(--color-brand-ink);
+  --area-soft: var(--color-brand-soft);
+  --area-line: var(--color-brand-line);
+  --area-on: #ffffff;
+}
+[data-area="scout"] {
+  --area: #e5246f;
+  --area-fill: #d01a63;
+  --area-ink: #a0124a;
+  --area-soft: #fde7f0;
+  --area-line: #f6b6cf;
+  --area-on: #ffffff;
+}
+[data-area="teams"] {
+  --area: var(--color-cyan);
+  --area-fill: var(--color-cyan-fill);
+  --area-ink: var(--color-cyan-ink);
+  --area-soft: var(--color-cyan-soft);
+  --area-line: var(--color-cyan-line);
+  --area-on: #ffffff;
+}
+[data-area="picks"] {
+  --area: var(--color-violet);
+  --area-fill: var(--color-violet-fill);
+  --area-ink: var(--color-violet-ink);
+  --area-soft: var(--color-violet-soft);
+  --area-line: var(--color-violet-line);
+  --area-on: #ffffff;
+}
+[data-area="pit"] {
+  --area: var(--color-orange);
+  --area-fill: var(--color-orange-fill);
+  --area-ink: var(--color-orange-ink);
+  --area-soft: var(--color-orange-soft);
+  --area-line: var(--color-orange-line);
+  --area-on: #ffffff;
+}
+[data-area="prescout"] {
+  --area: var(--color-lime);
+  --area-fill: var(--color-lime-fill);
+  --area-ink: var(--color-lime-ink);
+  --area-soft: var(--color-lime-soft);
+  --area-line: var(--color-lime-line);
+  --area-on: var(--color-ink);
+}
+[data-area="lead"] {
+  --area: var(--color-gold);
+  --area-fill: var(--color-gold-fill);
+  --area-ink: var(--color-gold-ink);
+  --area-soft: var(--color-gold-soft);
+  --area-line: var(--color-gold-line);
+  --area-on: var(--color-ink);
+}
+/* Home and More are neutral in the nav; their pages use brand blue. */
+[data-area="neutral"] {
+  --area: var(--color-ink-2);
+  --area-fill: var(--color-ink);
+  --area-ink: var(--color-ink);
+  --area-soft: var(--color-raised);
+  --area-line: var(--color-line-strong);
+  --area-on: #ffffff;
+}
+
+/* shadcn's semantic variables. Primary and ring follow the area, so they're set wherever it is. */
+:root,
+[data-area] {
+  --primary: var(--area-fill);
+  --primary-foreground: var(--area-on);
+  --ring: var(--area);
+}
 :root {
-  --radius: 10px;
-  --background: #fafafa;
-  --foreground: #171717;
-  --card-foreground: #171717;
+  --radius: 12px;
+  --background: #f3f4f9;
+  --foreground: #141726;
+  --card-foreground: #141726;
   --popover: #ffffff;
-  --popover-foreground: #171717;
-  --primary: #171717;
-  --primary-foreground: #ffffff;
-  --secondary: #f4f4f5;
-  --secondary-foreground: #171717;
-  --muted: #f4f4f5;
-  --muted-foreground: #737373;
-  --accent: #f4f4f5;
-  --accent-foreground: #171717;
+  --popover-foreground: #141726;
+  --secondary: #eef0f6;
+  --secondary-foreground: #141726;
+  --muted: #eef0f6;
+  --muted-foreground: #585e75;
+  --accent: #eef0f6;
+  --accent-foreground: #141726;
   --destructive: #dc2626;
-  --border: rgb(23 23 23 / 0.08);
-  --input: rgb(23 23 23 / 0.16);
-  --ring: #171717;
+  --border: rgb(20 23 38 / 0.08);
+  --input: rgb(20 23 38 / 0.17);
 }
 
 @theme inline {
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-display);
+  --color-area: var(--area);
+  --color-area-fill: var(--area-fill);
+  --color-area-ink: var(--area-ink);
+  --color-area-soft: var(--area-soft);
+  --color-area-line: var(--area-line);
+  --color-area-on: var(--area-on);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card-foreground: var(--card-foreground);
@@ -106,11 +237,11 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --radius-xl: 14px;
-  --radius-2xl: 18px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 18px;
+  --radius-2xl: 22px;
 }
 
 @layer base {
@@ -130,6 +261,12 @@
     overscroll-behavior-y: none;
     @apply bg-background text-foreground;
   }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
@@ -141,8 +278,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Big numbers: team numbers, key figures. Display face, heavy, tabular. */
+.figure {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
 :focus-visible {
-  outline: 2px solid var(--color-ink);
+  outline: 2px solid var(--area-ink, var(--color-ink));
   outline-offset: 2px;
 }
 

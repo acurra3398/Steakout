@@ -15,7 +15,7 @@ import { save } from "@/lib/sync";
 const softDelete = (n: Note) => save("notes", { ...n, deletedAt: Date.now() });
 
 const textarea =
-  "w-full rounded-[10px] border border-line-strong bg-card px-3 py-2.5 text-[16px] leading-6 placeholder:text-ink-3";
+  "w-full rounded-[12px] border border-line-strong bg-card px-3 py-2.5 text-[16px] leading-6 placeholder:text-ink-3";
 
 /**
  * Notes of one kind on a team (pre-scout) or a match (brief). Saved on the

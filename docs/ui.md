@@ -1,6 +1,6 @@
 # Steakout UI conventions
 
-Direction: an instant-replay booth. Quiet graphite chrome. Color belongs to the field map, the alliance colors, trust dots and the amber timecode chips. Light theme only. Character: fast, exact, a little cheeky.
+Steakout is a light, phone-first scouting tool. Give each task a recognizable color, keep team numbers easy to find, and make the clip behind each observation one tap away.
 
 ## Pages
 
@@ -19,34 +19,32 @@ Direction: an instant-replay booth. Quiet graphite chrome. Color belongs to the 
 - Format: `matchLabel`, `clock`, `timecode`, `pct`, `relTime` from `@/lib/format`.
 - Schedule helpers: `@/lib/schedule`. Videos: `@/lib/video`.
 
-## Components
+## Components and color
 
-- shadcn/ui in `@/components/ui/*`. Button sizes: `sm` 36, default 44, `lg` 48, `xl` 56. On phones, use `lg` or `xl` for primary actions.
-- `Timecode` and `TrustDot` in `@/components/receipts/Timecode`. A Timecode chip (`Q14 · 1:52`) is the app's signature. Use it wherever a number has proof behind it, and nowhere else.
-- `FieldMap` in `@/components/field/FieldMap`. `FormFieldInput` in `@/components/forms/FormFieldInput` renders any `FormField` from the game config.
-- Icons: lucide-react, `className="size-[18px]"` with `strokeWidth={1.5}`, colored `text-ink-3` or `text-ink-2`. No emoji, ever.
+Use `Screen` and `AppShell` to set `data-area`. The header fades from the area's soft tint into the page. Sheets and dialogs inherit the area from the document. Use `bg-area-fill text-area-on` for selected controls and `bg-area-soft text-area-ink` for lighter ones. The shared Button and focus ring follow the area.
 
-## Tokens (Tailwind classes)
+| Area | Fill | Text on fill |
+| --- | --- | --- |
+| Home, More and clip controls | Blue `#1d4ed8` | White |
+| Scout | Pink `#d01a63` | White |
+| Teams and Compare | Cyan `#0e7490` | White |
+| Pick list | Violet `#6d28d9` | White |
+| Pit | Orange `#cc4409` | White |
+| Pre-scout | Lime `#8bd11c` | Ink |
+| Head scout and Scan | Gold `#ffc21a` | Ink |
 
-- Surfaces: `bg-page`, `bg-card`, `bg-raised`, `bg-sunken`.
-- Text: `text-ink` (primary), `text-ink-2` (secondary), `text-ink-3` (muted, meta only).
-- Hairlines: `border-line`, `border-line-strong`.
-- Tally amber: `bg-tally` (with ink text), `bg-tally-soft`, `text-tally-ink`. Use it rarely: the current selection, live state, timecode play marks.
-- Alliances: `red`, `red-soft`, `red-ink`, `blue`, `blue-soft`, `blue-ink`.
-- Trust and status: `good`, `warn`, `bad`, each with `-soft` and `-ink`.
-- Radius: controls `rounded-[10px]`, cards `rounded-[var(--radius-card)]` (14), panels 18. Nested radius = outer minus padding.
-- Shadows: `shadow-[var(--shadow-soft)]` only. No glows, no gradients, no colored shadows.
+- Use `HUE` in `src/lib/hues.ts` for runtime choices. Alliance red and blue belong to stations and the field. Keep the station label visible. Use `good`, `warn` and `bad` for trust and status.
+- Use white `bg-card` on cool `bg-page`. Use `bg-raised` and `bg-sunken` for secondary surfaces, `border-line` for separators and `border-line-strong` for control edges. Use `text-ink` for primary copy, `text-ink-2` for supporting text and `text-ink-3` for metadata.
+- Use `Wordmark` in the shell and on Welcome, and Lucide icons for actions. Use `FieldMap` for position input and `FormFieldInput` for game fields.
+- Pair `TrustDot` with evidence. Use the blue `Clip` timecode button to play a moment. For live notes use `NoteClips`. Keep the text visible when video is unavailable.
+- Store live notes as `{ t, body }` in `report.fields.liveNotes`. Capture tenths from Start when the scout taps Note. Read through `liveNotes` or `noteMoments` to include clock corrections. Replay captions follow the player clock relative to the video's match start.
 
-## Type
+## Type, space and touch
 
-- Geist for everything, Geist Mono (`font-mono`) for match labels, timecodes, team numbers in big displays, and codes. Add `tabular` to any number.
-- Sizes: 12/13 meta, 14–15 body, 17 section titles, 22 page title, 28 key figures. Weights 400 and 500, with 600 only for the wordmark.
-- Sentence case everywhere. No uppercase tracked labels, no italics.
-
-## Spacing and touch
-
-- 4px grid. Page padding 16 on phones and 24–32 on desktop. Cards pad 20. Stacks of cards use `space-y-4`.
-- Touch targets are at least 44px tall. Scouting buttons are 64.
+- Use Bricolage Grotesque for headings and bold tabular `figure` values, Geist for body text and Geist Mono for timecodes, match labels and codes. Page titles are 26px on phones and 30px on desktop. Body text is 14–16px and metadata is 12–13px. Use sentence case.
+- Use a 4px spacing grid with 16px phone gutters and 24–32px desktop gutters. Prefer the shared 12px control, 18px card and 22px panel radii. Use the soft shadow for cards and the floating shadow for overlays.
+- Aim for 44px touch targets. Use 48 or 56px buttons for primary actions and at least 64px for live scoring. Keep sticky selection controls clear of the fixed Nexus reminder and phone tabs.
+- Keep focus visible, meet WCAG AA text contrast, and include labels alongside color cues.
 
 ## Copy
 
@@ -56,10 +54,17 @@ Direction: an instant-replay booth. Quiet graphite chrome. Color belongs to the 
 
 ## Motion
 
-- `transition-colors` or `transition-[transform,opacity]` with `duration-150 ease-[var(--ease-out)]`. A press is `active:scale-[0.97]`. No looping animation, no bounce, no `transition-all`.
+Use 100–150ms transitions on specific properties. A filled control moves down slightly on press and swaps `--shadow-press` for `--shadow-pressed`. Respect the reduced-motion overrides in `globals.css`.
 
 ## Trying it
 
-- `.env.local` has `NEXT_PUBLIC_DEMO=1`: with no Supabase keys, the app signs you in as a demo head scout and fills Dexie with a made-up event (`2026demo`: 36 teams, 60 quals, 42 played with TBA-style breakdowns, scouting reports, pit claims, notes, assignments). Demo code lives in `src/lib/demo.ts`. Switch users or reset on the More page.
-- A dev server runs at http://localhost:3200. Don't start or stop another one.
-- See a page as an iPhone: `node scripts/shots.mjs <outDir> /teams /team?n=686` (add `--as demo-scout-1` for a scout, `--wide` for a laptop). Look at the PNGs. Fix anything that looks off, and any PAGE ERROR or CONSOLE ERROR it prints.
+Run the demo with the public Supabase settings blank for that process. Reuse an existing demo server if one is running. Demo data stays in this browser. Switch scouts or reset the event on More.
+
+```sh
+NEXT_PUBLIC_DEMO=1 NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY= npm run dev -- --port 3200
+node scripts/shots.mjs /tmp/steakout-shots /teams '/team?n=686' /picks
+node scripts/shots.mjs /tmp/steakout-shots --wide --as demo-scout-1 /scout
+node scripts/shots.mjs /tmp/steakout-shots --as demo-no-membership /welcome
+```
+
+Check phone and desktop screenshots, including long team numbers and the reminder banner. On Scout, try Note, type a scoring shortcut into the input, save it and resume the draft. Confirm that the recorded time stayed fixed and the score did not change.

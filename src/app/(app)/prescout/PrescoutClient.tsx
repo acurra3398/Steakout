@@ -46,7 +46,7 @@ export function PrescoutClient() {
     return (
       <Screen title={title} back={back}>
         <Card>
-          <h2 className="text-[17px] font-medium">{eventKey ? "Event not on this phone yet" : "No event yet"}</h2>
+          <h2 className="text-[18px] leading-6 font-bold">{eventKey ? "Event not on this phone yet" : "No event yet"}</h2>
           <p className="mt-1 text-[14px] text-ink-2">
             {eventKey
               ? "Download it from Home while you have internet. Pre-scouting then works offline."
@@ -69,7 +69,7 @@ export function PrescoutClient() {
       <MatchBrief key={match.key} eventKey={eventKey} bundle={bundle} match={match} member={member} isLead={isLead} />
     ) : (
       <Card>
-        <h2 className="text-[17px] font-medium">Match not on the schedule</h2>
+        <h2 className="text-[18px] leading-6 font-bold">Match not on the schedule</h2>
         <p className="mt-1 text-[14px] text-ink-2">It may be from another event. Pick one from the list.</p>
         <Button asChild variant="secondary" className="mt-4">
           <Link href="/prescout?tab=briefs">Match briefs</Link>

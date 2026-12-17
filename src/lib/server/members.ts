@@ -110,10 +110,12 @@ export function cleanName(name: string): string {
 /* ------------------------------------------------------------------------ */
 
 /** Slack's OIDC claim for the workspace id (starts with T). */
+const SLACK_DOMAIN_CLAIM = "https://slack.com/team_domain";
 export const SLACK_TEAM_CLAIM = "https://slack.com/team_id";
 
 export interface SlackProfile {
   teamId: string | null;
+  teamDomain: string | null;
   name: string;
   avatarUrl: string | null;
 }
@@ -135,7 +137,14 @@ export function slackProfile(user: Pick<User, "identities">): SlackProfile | nul
   const teamId = str(claims[SLACK_TEAM_CLAIM]) ?? str(data[SLACK_TEAM_CLAIM]) ?? null;
   const name = cleanName(str(data.name) ?? str(data.full_name) ?? str(data.email)?.split("@")[0] ?? "") || "Scout";
   const avatarUrl = str(data.picture) ?? str(data.avatar_url) ?? null;
-  return { teamId, name, avatarUrl };
+  const teamDomain = str(claims[SLACK_DOMAIN_CLAIM]) ?? str(data[SLACK_DOMAIN_CLAIM]) ?? null;
+  return { teamId, teamDomain, name, avatarUrl };
+}
+
+/** Prefer the stable Slack team ID when configured. Only trust Slack identity claims. */
+export function isTeamWorkspace(profile: SlackProfile, teamId = process.env.SLACK_TEAM_ID) {
+  if (teamId?.trim()) return profile.teamId === teamId.trim();
+  return Boolean(profile.teamId && profile.teamDomain?.toLowerCase() === "team-686");
 }
 
 /* ------------------------------------------------------------------------ */

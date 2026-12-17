@@ -1,106 +1,74 @@
 "use client";
 
 import { useState } from "react";
-import { useEventKey } from "@/lib/event";
-import { relTime } from "@/lib/format";
-import { useNow } from "@/lib/hooks";
-import { checkinId, type Checkin } from "@/lib/model";
+import { useCurrentEvent } from "@/lib/event";
+import { checkinId } from "@/lib/model";
 import { save } from "@/lib/sync";
-import { hereToday, sameDay, saveMany, useCheckins, useMembers } from "./data";
-import { Card, CardTitle, OnOff, TextButton } from "./ui";
+import { useMember } from "@/lib/session";
+import { useCheckins, useMembers, useOnline } from "./data";
+import { PersonSheet } from "./PeopleSection";
+import { Card, CardTitle, selectClass } from "./ui";
 
-/** Save one check-in. Works offline; it syncs when there's internet. */
-export async function checkIn(eventKey: string, scoutId: string, present: boolean) {
-  await save("checkins", { id: checkinId(eventKey, scoutId), eventKey, scoutId, present, deletedAt: null } satisfies Omit<Checkin, "updatedAt">);
-}
-
-/** Who's here today. Scouts check in from Home; a head scout can check anyone in or out. */
 export function HereSection() {
-  const eventKey = useEventKey();
+  const { eventKey } = useCurrentEvent();
+  const { member } = useMember();
   const members = useMembers();
-  const checkins = useCheckins(eventKey);
-  const now = useNow();
-  const [busy, setBusy] = useState(false);
+  const rows = useCheckins(eventKey);
+  const [editing, setEditing] = useState<string | null>(null);
+  const online = useOnline();
 
-  if (!eventKey) {
-    return (
-      <Card>
-        <p className="text-[15px] text-ink-2">Choose the event first. Check-ins belong to an event.</p>
-      </Card>
-    );
-  }
-
-  const active = (members ?? []).filter((m) => !m.removedAt);
-  const byScout = new Map((checkins ?? []).map((c) => [c.scoutId, c]));
-  const isHere = (id: string) => hereToday(byScout.get(id), now);
-  const here = active.filter((m) => isHere(m.id));
-  const sorted = [...active].sort((a, b) => Number(isHere(b.id)) - Number(isHere(a.id)) || a.name.localeCompare(b.name));
-
-  async function everyone(present: boolean) {
-    if (!eventKey) return;
-    setBusy(true);
-    try {
-      await saveMany(
-        "checkins",
-        active
-          .filter((m) => isHere(m.id) !== present)
-          .map((m) => ({ id: checkinId(eventKey, m.id), eventKey, scoutId: m.id, present, deletedAt: null })),
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
+  if (!eventKey) return <Card>Choose and download an event first.</Card>;
+  if (!members || !rows) return null;
+  const active = members.filter((m) => !m.removedAt);
+  const person = active.find((m) => m.id === editing) ?? null;
+  const leads = active.filter((m) => m.role === "lead");
+  const assigned = new Set(rows.filter((r) => r.present).map((r) => r.scoutId));
 
   return (
-    <div className="space-y-4">
-      <Card className="p-0">
-        <div className="px-5 pt-5 pb-3">
-          <CardTitle aside={`${here.length} of ${active.length} here`}>Here today</CardTitle>
-          <p className="mt-1 text-[14px] text-ink-2">
-            Scouts tap &ldquo;I&rsquo;m here today&rdquo; on Home. Auto-fill uses whoever is checked in. Check-ins reset each day.
-          </p>
-        </div>
-        <ul className="divide-y divide-line border-t border-line">
-          {sorted.map((m) => {
-            const c = byScout.get(m.id);
-            const on = isHere(m.id);
-            return (
-              <li key={m.id} className="flex min-h-16 items-center gap-3 px-5 py-2">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px]">{m.name}</span>
-                  <span className="tabular block text-[13px] text-ink-3">
-                    {on ? `Checked in ${relTime(c!.updatedAt, now)}` : c && !c.present && sameDay(c.updatedAt, now) ? `Left ${relTime(c.updatedAt, now)}` : "Not checked in"}
-                  </span>
-                </span>
-                <OnOff on={on} label={`${m.name}: ${on ? "here" : "not here"}`} onClick={() => void checkIn(eventKey, m.id, !on)}>
-                  {on ? "Here" : "Not here"}
-                </OnOff>
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
-      <div className="flex flex-wrap gap-2">
-        <TextButton disabled={busy || here.length === active.length} onClick={() => void everyone(true)}>
-          Check everyone in
-        </TextButton>
-        <TextButton disabled={busy || here.length === 0} onClick={() => void everyone(false)}>
-          Check everyone out
-        </TextButton>
+    <Card className="p-0">
+      <div className="px-4 py-4">
+        <CardTitle aside={`${active.filter((m) => assigned.has(m.id)).length} scouting`}>Event roster</CardTitle>
+        <p className="mt-1 text-[14px] text-ink-2">
+          Choose match scouts before the event. Auto-fill uses this roster until you change it.
+        </p>
+        <p className="mt-3 text-[14px] font-semibold">Head scouts</p>
+        <p className="text-[14px] text-ink-2">{leads.map((m) => m.name).join(", ")}</p>
+        <p className="mt-1 text-[13px] text-ink-3">Tap a name to change team-wide head scout access.</p>
       </div>
-    </div>
+      <ul className="divide-y divide-line border-t border-line">
+        {active.map((m) => (
+          <li key={m.id} className="flex min-h-16 items-center gap-2 px-4 py-2">
+            <button type="button" className="min-h-11 min-w-0 flex-1 text-left font-semibold wrap-anywhere text-brand-ink" onClick={() => setEditing(m.id)}>
+              {m.name}
+              {m.role === "lead" && <span className="block text-[12px] text-gold-ink">Head scout</span>}
+            </button>
+            <select
+              aria-label={`Event duty for ${m.name}`}
+              className={`${selectClass} max-w-36`}
+              value={assigned.has(m.id) ? "match" : "off"}
+              onChange={(e) => void save("checkins", {
+                id: checkinId(eventKey, m.id), eventKey, scoutId: m.id,
+                present: e.target.value === "match", deletedAt: null,
+              })}
+            >
+              <option value="match">Match scout</option>
+              <option value="off">Off duty</option>
+            </select>
+          </li>
+        ))}
+      </ul>
+      <PersonSheet person={person} isMe={person?.id === member.id} online={online} onClose={() => setEditing(null)} />
+    </Card>
   );
 }
 
-/** One line for the tool list. */
 export function HereSummary() {
-  const eventKey = useEventKey();
+  const { eventKey } = useCurrentEvent();
   const members = useMembers();
-  const checkins = useCheckins(eventKey);
-  const now = useNow();
-  if (!members || !checkins) return null;
+  const rows = useCheckins(eventKey);
   if (!eventKey) return <>Choose the event first</>;
+  if (!members || !rows) return null;
+  const assigned = new Set(rows.filter((r) => r.present).map((r) => r.scoutId));
   const active = members.filter((m) => !m.removedAt);
-  const n = active.filter((m) => hereToday(checkins.find((c) => c.scoutId === m.id), now)).length;
-  return <>{n ? `${n} of ${active.length} checked in` : "Nobody checked in yet"}</>;
+  return <>{active.filter((m) => assigned.has(m.id)).length} scouting · {active.filter((m) => m.role === "lead").length} leading</>;
 }

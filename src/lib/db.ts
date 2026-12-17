@@ -21,6 +21,13 @@ import type { EventBundle, TeamSeason } from "./tba/types";
 /** A synced record as kept on the device. dirty: 1 means it still has to be pushed. */
 export type Local<T> = T & { dirty: 0 | 1 };
 
+/** A Dexie row without its local-only `dirty` flag. */
+export function withoutDirty<T extends object>(row: T): Omit<T, "dirty"> {
+  const copy = { ...row } as T & { dirty?: unknown };
+  delete copy.dirty;
+  return copy;
+}
+
 export interface PhotoBlob {
   id: string; // same id as the Photo record
   /** JPEG bytes. An ArrayBuffer where the browser can't keep Blobs in IndexedDB (Safari private tabs). */

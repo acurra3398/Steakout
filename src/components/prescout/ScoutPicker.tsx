@@ -76,7 +76,7 @@ function PickRow({
       onClick={onClick}
       aria-pressed={selected}
       className={cn(
-        "flex h-12 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[15px] transition-colors hover:bg-raised",
+        "flex h-12 w-full items-center gap-3 rounded-[12px] px-3 text-left text-[15px] transition-colors hover:bg-raised",
         muted && "text-ink-2",
       )}
     >

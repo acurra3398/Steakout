@@ -1,8 +1,10 @@
 "use client";
 
 import { Clip } from "@/components/receipts/Clip";
+import { NoteClips } from "@/components/receipts/NoteClips";
 import type { GameConfig } from "@/game/types";
 import { matchLabel } from "@/lib/format";
+import { noteMoments } from "@/lib/live-notes";
 import { stationLabel } from "@/lib/schedule";
 import type { EffectiveReport, TeamMatch, TeamStats } from "@/lib/stats";
 import { matchSummary, plural, reportPlayItems } from "./metric-view";
@@ -40,6 +42,7 @@ function MatchRow({ game, tm }: { game: GameConfig; tm: TeamMatch }) {
           </span>
         ))}
       </p>
+      <NoteClips notes={noteMoments(tm.reports.map((r) => r.report))} />
       {notes.map((n, i) => (
         <p key={i} className="mt-1 text-[14px] text-ink-2">
           &ldquo;{n}&rdquo;

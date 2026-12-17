@@ -11,7 +11,7 @@ import { STATIONS, type Station } from "@/game/types";
  *   Stations rotate between shifts, so everyone watches red and blue.
  * - A crew bigger than 6 doubles up: the extra scouts take a second seat on
  *   686's partners and opponents (the robots in our next match).
- * - A crew smaller than 6 covers our next partners and opponents first.
+ * - A crew smaller than 6 prioritizes teams with the least data.
  * - Nobody is ever on two robots in the same match.
  */
 
@@ -78,6 +78,8 @@ export interface AutoFillOptions {
   ourTeam: number;
   /** Every match in play order, so focus can look past the last filled match. Defaults to `matches`. */
   schedule?: PlanMatch[];
+  /** Distinct scouted matches per team, excluding no-shows and discarded reports. */
+  coverage?: ReadonlyMap<number, number>;
 }
 
 /** A plan for the matches. Doesn't look at what's already assigned. */
@@ -87,6 +89,7 @@ export function autoFill(opts: AutoFillOptions): Seat[] {
   if (!scouts.length || !matches.length) return [];
   const perShift = Math.max(1, Math.floor(opts.perShift) || 1);
   const crewSize = Math.min(scouts.length, Math.max(1, Math.floor(opts.crewSize) || 1));
+  const coverage = new Map(opts.coverage);
   const focus = focusTeams(opts.schedule ?? matches, ourTeam);
   const order = new Map(scouts.map((s, i) => [s, i]));
   const worked = new Map(scouts.map((s) => [s, 0]));
@@ -128,12 +131,15 @@ export function autoFill(opts: AutoFillOptions): Seat[] {
       if (regulars.length === STATIONS.length) {
         regulars.forEach((scout, i) => seats.set(scout, STATIONS[(i + shift) % STATIONS.length]));
       } else {
-        // Not enough scouts for every robot: cover the ones that matter most,
-        // and spread the gaps around from shift to shift.
+        // Prefer unseen teams, then fewer matches. Upcoming partners break ties.
+        const count = (s: Station) => {
+          const team = match.teams[s];
+          return team == null ? Infinity : coverage.get(team) ?? 0;
+        };
         const n = STATIONS.length;
         const turnOf = (i: number) => (((i - shift) % n) + n) % n;
         const ranked = STATIONS.map((s, i) => ({ s, i }))
-          .sort((a, b) => score(b.s) - score(a.s) || turnOf(a.i) - turnOf(b.i))
+          .sort((a, b) => count(a.s) - count(b.s) || score(b.s) - score(a.s) || turnOf(a.i) - turnOf(b.i))
           .slice(0, regulars.length)
           .map((x) => x.s);
         const open = new Set(ranked);
@@ -160,6 +166,11 @@ export function autoFill(opts: AutoFillOptions): Seat[] {
       }
 
       for (const [scoutId, station] of seats) out.push({ matchKey: match.key, station, scoutId });
+      // Project one observation per covered robot, even if double-scouted.
+      for (const station of new Set(seats.values())) {
+        const team = match.teams[station];
+        if (team != null) coverage.set(team, (coverage.get(team) ?? 0) + 1);
+      }
       previous = seats;
     }
   }

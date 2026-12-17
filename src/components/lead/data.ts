@@ -3,7 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useSyncExternalStore } from "react";
 import type { Station } from "@/game/types";
-import { db, saveLocal } from "@/lib/db";
+import { db, saveLocal, withoutDirty } from "@/lib/db";
 import { isDemo } from "@/lib/demo";
 import { newId, type Assignment, type Checkin, type Correction, type CorrectionKind, type Member, type Note, type SyncedTable } from "@/lib/model";
 import { refreshPending, requestSync, save } from "@/lib/sync";
@@ -79,25 +79,7 @@ export function shortNames(members: Pick<Member, "id" | "name">[]): Map<string, 
   );
 }
 
-export function sameDay(a: number, b: number): boolean {
-  const x = new Date(a);
-  const y = new Date(b);
-  return x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate();
-}
-
-/** Checked in, today. A check-in from yesterday doesn't count: events run several days. */
-export function hereToday(c: Pick<Checkin, "present" | "updatedAt"> | undefined, now: number): boolean {
-  return Boolean(c?.present && sameDay(c.updatedAt, now));
-}
-
 /* ---------- writes ---------- */
-
-/** A Dexie row without its local-only `dirty` flag. */
-export function withoutDirty<T extends object>(row: T): Omit<T, "dirty"> {
-  const copy = { ...row } as T & { dirty?: unknown };
-  delete copy.dirty;
-  return copy;
-}
 
 /** Save many records at once: one pending count and one sync, instead of one per record. */
 export async function saveMany(table: SyncedTable, records: (Record<string, unknown> & { id: string })[]) {

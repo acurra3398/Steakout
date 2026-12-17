@@ -129,9 +129,9 @@ function SheetBody({
   return (
     <div className="min-h-0 overflow-y-auto px-4 pb-[calc(20px+env(safe-area-inset-bottom))]">
       <DrawerHeader className="px-0 pt-3 pb-4 text-left md:text-left">
-        <DrawerTitle className="flex min-w-0 items-baseline gap-2 text-[22px] leading-7 font-medium">
-          <span className="tabular font-mono">{team}</span>
-          <span className="truncate text-[17px] font-normal text-ink-2">{name}</span>
+        <DrawerTitle className="flex min-w-0 items-baseline gap-2 text-[26px] leading-8">
+          <span className="figure">{team}</span>
+          <span className="truncate text-[17px] font-semibold text-ink-2">{name}</span>
         </DrawerTitle>
         <DrawerDescription className="tabular text-left text-[13px] text-ink-3">
           {ranked ? `Number ${position} of ${rankedCount}` : "Not ranked yet"}
@@ -228,7 +228,7 @@ function SheetBody({
       </section>
 
       <section ref={notesRef} className="mt-6 scroll-mt-4" aria-label="Notes">
-        <h3 className="text-[17px] font-medium">
+        <h3 className="text-[18px] leading-6 font-bold">
           Notes{notes.length ? <span className="tabular text-ink-3"> · {notes.length}</span> : null}
         </h3>
         <form onSubmit={submitNote} className="mt-2 space-y-2">

@@ -19,10 +19,13 @@ export function NexusHome() {
     <>
       <NexusCard className="flex items-center justify-between gap-4 py-4">
         <div className="min-w-0">
-          <p className="text-[13px] text-ink-3">Now queuing</p>
-          <p className="tabular mt-1 font-mono text-[17px]">{status.nowQueuingShort ?? "Nothing yet"}</p>
+          <p className="flex items-center gap-2 text-[14px] font-semibold text-brand-ink">
+            <span aria-hidden className="size-2 rounded-full bg-brand" />
+            Now queuing
+          </p>
+          <p className="figure mt-1.5 text-[26px] leading-none">{status.nowQueuingShort ?? "Nothing yet"}</p>
         </div>
-        <p className="tabular shrink-0 text-right text-[13px] text-ink-3">
+        <p className="tabular shrink-0 text-right text-[13px] text-ink-2">
           <NexusLink eventKey={status.eventKey} />
           <br />
           {asOf(status.dataAsOf, now)}

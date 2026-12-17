@@ -51,6 +51,7 @@
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",
     "concurrently": "^10.1.0",
+    "esbuild": "^0.28.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.2",
     "fake-indexeddb": "^6.2.9",

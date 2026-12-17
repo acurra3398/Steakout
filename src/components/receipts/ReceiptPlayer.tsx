@@ -12,23 +12,23 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type FormEvent,
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
 import { game } from "@/game";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { db } from "@/lib/db";
 import type { Report } from "@/lib/model";
-import { useCurrentEvent } from "@/lib/event";
-import { matchLabel, parseMatchKey, timecode } from "@/lib/format";
+import { DEMO_EVENT } from "@/lib/demo";
+import { refreshMatchVideo, useCurrentEvent } from "@/lib/event";
+import { clock, matchLabel, parseMatchKey, timecode } from "@/lib/format";
+import { noteMoments, notesAt } from "@/lib/live-notes";
 import { stationLabel, stationOf } from "@/lib/schedule";
 import { useMember } from "@/lib/session";
 import { applyCorrections } from "@/lib/stats";
 import { save } from "@/lib/sync";
 import { cn } from "@/lib/utils";
-import { matchVideoPlan, parseYouTube, type PlannedVideo } from "@/lib/video";
+import { matchVideoPlan, type PlannedVideo } from "@/lib/video";
 import {
   advance,
   clipWindow,
@@ -135,6 +135,49 @@ interface YtBox {
   settleUntil: number;
 }
 
+/** Also show notes while watching a match from the start or playing stat clips. */
+function LiveCaptions({
+  moment, start, readTime, playing,
+}: {
+  moment: Moment;
+  start: number;
+  readTime: () => number | undefined;
+  playing: boolean;
+}) {
+  const { matchKey, team } = moment;
+  const notes = useLiveQuery(async () => {
+    const reports = await db.reports.where("matchKey").equals(matchKey).toArray();
+    const corrections = await db.corrections.where("targetId").anyOf(reports.map((r) => r.id)).toArray();
+    return noteMoments(applyCorrections(reports, corrections).filter((r) => r.team === team && !r.discarded));
+  }, [matchKey, team]);
+  const [seconds, setSeconds] = useState<number | null>(null);
+  const tick = useEffectEvent(() => setSeconds(readTime() ?? null));
+  useEffect(() => {
+    if (!playing || !notes?.length) return;
+    const id = window.setInterval(tick, 150);
+    return () => window.clearInterval(id);
+  }, [playing, notes?.length]);
+  if (!notes?.length) return null;
+  const visible = playing
+    ? notesAt(notes, start, seconds ?? -1)
+    : notes.filter((n) => n.t === moment.t);
+  return (
+    <div aria-live="polite" className="mx-4 mt-2 min-h-12 space-y-1 lg:mx-0">
+      {visible.map((n, i) => (
+        <p key={i} className="rounded-xl bg-brand-soft px-3 py-2 text-[15px] wrap-anywhere">
+          <span className="mr-2 font-mono text-[14px] font-semibold text-brand-ink">{clock(n.t)}</span>
+          <span className="font-semibold">{n.by}</span> · {n.body}
+        </p>
+      ))}
+      {!visible.length && (
+        <p className="py-2 text-[13px] text-ink-2">
+          {notes.length === 1 ? "1 live note" : `${notes.length} live notes`} · Shown during replay
+        </p>
+      )}
+    </div>
+  );
+}
+
 function ReceiptPlayer({ request, onClose }: { request: Request; onClose: () => void }) {
   const { member, isLead } = useMember();
   const { eventKey, bundle } = useCurrentEvent();
@@ -185,7 +228,29 @@ function ReceiptPlayer({ request, onClose }: { request: Request; onClose: () => 
   const [all, setAll] = useState(request.all);
   const [muted, setMuted] = useState(false);
   const [ytError, setYtError] = useState<number | null>(null);
-  const [changing, setChanging] = useState(false);
+  const [lookup, setLookup] = useState<{ key: string; failed: boolean } | null>(null);
+  const missingKey = cur && (!video || video.source === "estimated") ? cur.matchKey : null;
+  useEffect(() => {
+    if (!online || !eventKey || eventKey === DEMO_EVENT || !missingKey) return;
+    let active = true;
+    let timer: number;
+    async function check() {
+      let failed = false;
+      try {
+        await refreshMatchVideo(eventKey!, missingKey!);
+      } catch {
+        failed = true;
+      }
+      if (!active) return;
+      setLookup({ key: missingKey!, failed });
+      timer = window.setTimeout(check, 60_000);
+    }
+    void check();
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [online, eventKey, missingKey]);
 
   const hostRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
@@ -365,7 +430,6 @@ function ReceiptPlayer({ request, onClose }: { request: Request; onClose: () => 
 
   const total = moments?.length ?? 0;
   const blocked = !online || api === "failed";
-  const canPaste = !!cur && (!video || (isLead && changing));
 
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
@@ -436,7 +500,7 @@ function ReceiptPlayer({ request, onClose }: { request: Request; onClose: () => 
             </div>
 
             {cur && blocked && (
-              <div className="mx-4 rounded-[var(--radius-card)] border border-line bg-card p-5 lg:mx-0">
+              <div className="mx-4 rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)] p-5 lg:mx-0">
                 <p className="text-[17px] font-medium">Clips need internet</p>
                 <p className="mt-1 text-[14px] text-ink-2">
                   {online
@@ -447,17 +511,32 @@ function ReceiptPlayer({ request, onClose }: { request: Request; onClose: () => 
             )}
 
             {cur && !blocked && !video && (
-              <div className="mx-4 rounded-[var(--radius-card)] border border-line bg-card p-5 lg:mx-0">
+              <div className="mx-4 rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)] p-5 lg:mx-0">
                 <p className="text-[17px] font-medium">No video for {matchLabel(cur.matchKey)} yet</p>
                 <p className="mt-1 text-[14px] text-ink-2">
-                  Paste the match video link below and everyone gets it.
+                  {eventKey === DEMO_EVENT
+                    ? "Demo matches have no footage. At a real event, videos appear automatically from The Blue Alliance."
+                    : lookup?.key !== cur.matchKey
+                      ? "Checking The Blue Alliance for match footage…"
+                      : lookup.failed
+                        ? "Couldn’t reach The Blue Alliance. We’ll retry in a minute."
+                        : "Waiting for The Blue Alliance to publish this match. We’ll check again in a minute."}
                 </p>
               </div>
             )}
 
             {!moments && <p className="px-4 py-6 text-[14px] text-ink-3">Loading</p>}
+            {cur && (
+              <LiveCaptions
+                key={`${cur.matchKey}:${cur.team}:${video?.videoId}`}
+                moment={cur}
+                start={video?.startSeconds ?? 0}
+                playing={!!video && !blocked && started && ready && ytError === null}
+                readTime={() => yt.current.player?.getCurrentTime()}
+              />
+            )}
             {moments && total === 0 && (
-              <p className="mx-4 rounded-[var(--radius-card)] border border-line bg-card p-5 text-[14px] text-ink-2 lg:mx-0">
+              <p className="mx-4 rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)] p-5 text-[14px] text-ink-2 lg:mx-0">
                 These reports aren&rsquo;t on this device yet. Sync, then try again.
               </p>
             )}
@@ -497,7 +576,7 @@ function ReceiptPlayer({ request, onClose }: { request: Request; onClose: () => 
           )}
 
           {total > 0 && (
-            <div className="grid shrink-0 grid-cols-[1fr_1.3fr_1fr] gap-2 px-4 pt-3 lg:px-6">
+            <div className="grid shrink-0 grid-cols-3 gap-2 px-4 pt-3 max-sm:[&_button]:gap-1 max-sm:[&_button]:px-1 max-sm:[&_button]:text-[14px] max-sm:[&_svg]:hidden lg:px-6">
               <Button variant="secondary" size="lg" disabled={idx <= 0} onClick={() => cue(idx - 1, started)}>
                 <ChevronLeft strokeWidth={1.5} />
                 Previous
@@ -508,7 +587,7 @@ function ReceiptPlayer({ request, onClose }: { request: Request; onClose: () => 
                 disabled={blocked || !hasAnyVideo}
                 aria-pressed={all}
                 onClick={toggleAll}
-                className={cn(all && "bg-tally text-ink hover:bg-tally")}
+                className={cn(all && "bg-brand-fill text-white hover:bg-brand-fill")}
               >
                 {all ? "Stop" : total > 1 ? "Play all" : "Play"}
               </Button>
@@ -529,7 +608,7 @@ function ReceiptPlayer({ request, onClose }: { request: Request; onClose: () => 
                   muted={!plan[m.matchKey]}
                   note={m.label ?? undefined}
                   onClick={() => cue(i, started)}
-                  className={cn("h-11", i === idx && "border-tally bg-tally-soft hover:border-tally hover:bg-tally-soft")}
+                  className={cn("h-11", i === idx && "border-brand bg-brand-soft hover:border-brand hover:bg-brand-soft")}
                 >
                   {timecode(m.matchKey, m.t)}
                 </Timecode>
@@ -539,118 +618,30 @@ function ReceiptPlayer({ request, onClose }: { request: Request; onClose: () => 
 
           {/* Head scouts fix where the match starts in the video. */}
           {cur && video && !blocked && isLead && (
-            <section className="mx-4 mt-4 shrink-0 rounded-[var(--radius-card)] border border-line bg-card p-5 lg:mx-6">
+            <section className="mx-4 mt-4 shrink-0 rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)] p-5 lg:mx-6">
               <h2 className="text-[15px] font-medium">Where {matchLabel(cur.matchKey)} starts</h2>
               <p className="mt-1 text-[14px] text-ink-2">
                 {video.source === "manual" && !video.estimated
                   ? "A head scout marked it. To fix it, pause where auto begins and tap Auto starts here."
                   : "Pause the video where auto begins, then tap Auto starts here."}
               </p>
-              <div className="mt-3 grid grid-cols-[auto_auto_1fr] gap-2">
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-[auto_auto_1fr]">
                 <Button variant="secondary" size="lg" disabled={!ready} onClick={() => nudge(-1)} aria-label="Back 1 second">
                   −1 s
                 </Button>
                 <Button variant="secondary" size="lg" disabled={!ready} onClick={() => nudge(1)} aria-label="Forward 1 second">
                   +1 s
                 </Button>
-                <Button size="lg" disabled={!ready} onClick={() => void markStart()}>
+                <Button className="max-sm:col-span-2" size="lg" disabled={!ready} onClick={() => void markStart()}>
                   Auto starts here
                 </Button>
               </div>
-              {!changing && (
-                <button
-                  type="button"
-                  onClick={() => setChanging(true)}
-                  className="mt-2 h-11 text-[14px] text-ink-2 underline underline-offset-4"
-                >
-                  Wrong video? Paste another link
-                </button>
-              )}
             </section>
           )}
 
-          {canPaste && (
-            <PasteLink
-              key={cur!.matchKey}
-              matchKey={cur!.matchKey}
-              eventKey={parseMatchKey(cur!.matchKey)?.eventKey || eventKey || ""}
-              memberId={member.id}
-              onDone={() => setChanging(false)}
-            />
-          )}
           <div className="h-6 shrink-0" />
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
-  );
-}
-
-function PasteLink({
-  matchKey,
-  eventKey,
-  memberId,
-  onDone,
-}: {
-  matchKey: string;
-  eventKey: string;
-  memberId: string;
-  onDone: () => void;
-}) {
-  const [text, setText] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    const ref = parseYouTube(text);
-    if (!ref) {
-      setError("That isn't a YouTube link. Copy it from YouTube's Share button.");
-      return;
-    }
-    setBusy(true);
-    try {
-      await save("videos", {
-        id: matchKey,
-        eventKey,
-        matchKey,
-        videoId: ref.videoId,
-        startSeconds: ref.t ?? 0,
-        source: "manual",
-        setBy: memberId,
-        deletedAt: null,
-      });
-      toast.success(`Video saved for ${matchLabel(matchKey)}`);
-      onDone();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form onSubmit={submit} className="mx-4 mt-4 shrink-0 rounded-[var(--radius-card)] border border-line bg-card p-5 lg:mx-6">
-      <label htmlFor="clip-link" className="text-[15px] font-medium">
-        YouTube link for {matchLabel(matchKey)}
-      </label>
-      <Input
-        id="clip-link"
-        inputMode="url"
-        autoCapitalize="off"
-        autoCorrect="off"
-        placeholder="youtu.be/…"
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          setError(null);
-        }}
-        className="mt-2 h-11 text-[16px]"
-      />
-      <p className="mt-2 text-[13px] text-ink-3">
-        A full-day stream? Share it from the moment auto begins, so the link carries the time.
-      </p>
-      {error && <p className="mt-2 text-[14px] text-bad-ink">{error}</p>}
-      <Button type="submit" size="lg" className="mt-3 w-full" disabled={busy || !text.trim()}>
-        Save link
-      </Button>
-    </form>
   );
 }

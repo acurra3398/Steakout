@@ -95,9 +95,18 @@ async function postMember(path: string, body: unknown): Promise<Member> {
  * where the session is picked up and the page should call joinWithSlack().
  */
 export async function signInWithSlack(): Promise<void> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) throw new ApiError(503, "Sign-in requires a connected Supabase project.");
+  const response = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key }, cache: "no-store" });
+  if (!response.ok) throw new ApiError(response.status, "Can’t check Slack sign-in. Try again.");
+  const settings = await response.json();
+  if (!settings.external?.slack_oidc) {
+    throw new ApiError(503, "Slack sign-in isn’t enabled for this team yet. Use email for now.");
+  }
   const { error } = await getSupabase().auth.signInWithOAuth({
     provider: "slack_oidc",
-    options: { redirectTo: `${window.location.origin}/welcome` },
+    options: { redirectTo: `${window.location.origin}/welcome`, scopes: "openid email profile" },
   });
   if (error) throw new ApiError(error.status ?? 0, "Couldn't start Slack sign-in. Try again");
 }
@@ -107,24 +116,23 @@ export async function joinWithSlack(): Promise<Member> {
   return postMember("/api/join/slack", {});
 }
 
-/**
- * Join with the team code. Signs in anonymously first, unless this device already
- * has a session (a retry after a wrong code keeps the same user).
- */
-export async function signInWithCode(code: string, name: string): Promise<Member> {
+/** Supabase verifies the email. Team membership is a separate, code-protected step. */
+export async function emailAuth(mode: "signin" | "signup", email: string, password: string) {
+  if (!isSupabaseConfigured()) throw new ApiError(503, "Sign-in requires a connected Supabase project.");
   const auth = getSupabase().auth;
-  const { data } = await auth.getSession();
-  if (!data.session) {
-    const { error } = await auth.signInAnonymously();
-    if (error) throw new ApiError(error.status ?? 0, "Couldn't sign in. Try again");
-  }
+  const credentials = { email: email.trim(), password };
+  const { data, error } = mode === "signup"
+    ? await auth.signUp({ ...credentials, options: { emailRedirectTo: `${window.location.origin}/welcome` } })
+    : await auth.signInWithPassword(credentials);
+  if (error) throw error;
+  return data.session ? "signed-in" : "confirm-email";
+}
+
+export async function signInWithCode(code: string, name: string): Promise<Member> {
   return postMember("/api/join/code", { code, name });
 }
 
-/**
- * Sign out on this device only. Other devices stay signed in. Someone who joined
- * with the code gets a new account next time and has to enter the code again.
- */
+/** Sign out on this device only. */
 export async function signOut(): Promise<void> {
   if (!isSupabaseConfigured()) return;
   await getSupabase().auth.signOut({ scope: "local" });

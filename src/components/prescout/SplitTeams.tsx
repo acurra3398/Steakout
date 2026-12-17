@@ -48,7 +48,7 @@ export function SplitTeams({
   }, [teams, index]);
   const memberIds = new Set(members.map((m) => m.id));
 
-  // Until the head scout taps someone: whoever already has teams, else whoever checked in, else everyone.
+  // Until the head scout taps someone: whoever already has teams, else the event roster, else everyone.
   const holders = [...new Set(current.values())].filter((id) => memberIds.has(id));
   const present = (checkins ?? []).map((c) => c.scoutId).filter((id) => memberIds.has(id));
   const chosen = picked ?? (holders.length ? holders : present.length ? present : members.map((m) => m.id));
@@ -168,8 +168,8 @@ function Toggle({ on, onClick, children }: { on: boolean; onClick: () => void; c
       aria-pressed={on}
       onClick={onClick}
       className={cn(
-        "h-11 rounded-[10px] border px-4 text-[15px] transition-colors duration-150 ease-[var(--ease-out)]",
-        on ? "border-ink bg-ink text-white" : "border-line bg-card text-ink hover:bg-raised",
+        "h-11 rounded-[12px] border px-4 text-[15px] transition-colors duration-150 ease-[var(--ease-out)]",
+        on ? "border-primary bg-primary text-primary-foreground" : "border-line bg-card text-ink hover:bg-raised",
       )}
     >
       {children}
@@ -185,7 +185,7 @@ function TeamChips({ teams, onPick }: { teams: number[]; onPick: (t: number) => 
           key={t}
           type="button"
           onClick={() => onPick(t)}
-          className="tabular h-11 min-w-16 rounded-[10px] border border-line bg-card px-3 font-mono text-[15px] transition-colors hover:bg-raised"
+          className="tabular h-11 min-w-16 rounded-[12px] border border-line bg-card px-3 font-mono text-[15px] transition-colors hover:bg-raised"
         >
           {t}
         </button>

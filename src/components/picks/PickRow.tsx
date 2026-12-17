@@ -4,7 +4,6 @@ import { Ellipsis, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import type { ComponentProps } from "react";
 import type { Note, PickEntry } from "@/lib/model";
-import { matchLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { AddButton, Badge, PickedBox, RankHandle, StatColumns, StatLine, type StatCell } from "./parts";
 
@@ -19,7 +18,7 @@ export interface PickRowData {
   /** Pick notes on this team, newest first. */
   notes: Note[];
   /** Scouts' notes from the team's most recent scouted match, if they wrote any. */
-  lastGame: { matchKey: string; notes: { by: string; body: string }[] } | null;
+  lastGame: { matchKey: string; notes: string[] } | null;
   /** "Priya moved this 2 min ago", or null. */
   changed: string | null;
   /** The last change was bulk (ranked by EPA): say it in the sheet, not on the row. */
@@ -69,8 +68,8 @@ export function PickRow({
       className={cn(
         "relative flex items-stretch gap-1 px-1 transition-colors duration-150 ease-[var(--ease-out)] first:rounded-t-[13px] last:rounded-b-[13px]",
         picked ? "bg-page" : "bg-card",
-        flash && "bg-tally-soft",
-        dragging && "z-10 rounded-[10px] bg-card shadow-[var(--shadow-soft)] ring-1 ring-line-strong",
+        flash && "bg-brand-soft",
+        dragging && "z-10 rounded-[12px] bg-card shadow-[var(--shadow-soft)] ring-1 ring-line-strong",
       )}
     >
       {position !== null ? (
@@ -85,14 +84,14 @@ export function PickRow({
           {...handle}
         />
       ) : (
-        <AddButton aria-label={`Add ${team} to the bottom of the list`} disabled={!canOrder} onClick={onAdd} />
+        <AddButton aria-label={`Add ${team} to the bottom or drag to rank`} disabled={!canOrder} onClick={onAdd} {...handle} />
       )}
 
       <div className="min-w-0 flex-1 pb-2">
         <div className="flex items-center gap-1">
           <Link href={`/team?n=${team}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md">
             <span
-              className={cn("tabular font-mono text-[17px] leading-6 font-medium", picked && "text-ink-3 line-through")}
+              className={cn("figure text-[20px] leading-6", picked && "text-ink-3 line-through")}
             >
               {team}
             </span>
@@ -101,7 +100,7 @@ export function PickRow({
             </span>
             {dnp && <Badge tone="bad">Do not pick</Badge>}
             {picked && <Badge tone="muted">Picked</Badge>}
-            {row.best && <Badge tone="tally">Best left</Badge>}
+            {row.best && <Badge tone="brand">Best left</Badge>}
           </Link>
           <span className={cn(picked && "opacity-60")}>
             <StatColumns cells={row.cells} />
@@ -117,7 +116,7 @@ export function PickRow({
             type="button"
             onClick={() => onOpen("actions")}
             aria-label={`Move, mark or add a note to ${team}`}
-            className="flex size-11 shrink-0 items-center justify-center rounded-[10px] text-ink-2 transition-colors hover:bg-raised"
+            className="flex size-11 shrink-0 items-center justify-center rounded-[12px] text-ink-2 transition-colors hover:bg-raised"
           >
             <Ellipsis className="size-[18px]" strokeWidth={1.5} aria-hidden />
           </button>
@@ -142,13 +141,10 @@ export function PickRow({
             {notes.length > 1 && <span className="tabular shrink-0 text-ink-3">· {notes.length} notes</span>}
           </button>
         )}
-        {row.lastGame && (
+        {row.lastGame && row.lastGame.notes.length > 0 && (
           <div className={cn("mt-1 pr-1 text-[13px] leading-5 text-ink-2", picked && "opacity-60")}>
             {row.lastGame.notes.map((n, i) => (
-              <p key={i} className="line-clamp-2">
-                <span className="tabular font-medium text-ink">{matchLabel(row.lastGame!.matchKey)}</span>{" "}
-                <span className="text-ink-3">{n.by}:</span> {n.body}
-              </p>
+              <p key={i} className="wrap-anywhere">{n}</p>
             ))}
           </div>
         )}

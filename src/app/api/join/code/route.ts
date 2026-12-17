@@ -18,11 +18,12 @@ const Body = z.object({
 });
 
 /**
- * Join the team with the team code. The caller signs in first (anonymous is fine)
+ * Join the team with the team code. The caller signs in first
  * and sends { code, name }. Answers { member } or { error }.
  */
 export const POST = route(async (req) => {
   const user = await requireUser(req);
+  if (user.is_anonymous || !user.email_confirmed_at) throw new HttpError(403, "Verify your email before joining the team");
   const body = await readBody(req, Body);
 
   const name = cleanName(body.name);

@@ -12,7 +12,7 @@ function TeamPhoto({ photo, team }: { photo: Photo; team: number }) {
   const waiting = state === "offline" ? "Shows when online" : state === "elsewhere" ? "Not uploaded yet" : "";
   return (
     <figure className="w-36 shrink-0">
-      <div className="aspect-[4/3] overflow-hidden rounded-[10px] bg-sunken">
+      <div className="aspect-[4/3] overflow-hidden rounded-[12px] bg-sunken">
         {url ? (
           // eslint-disable-next-line @next/next/no-img-element -- object URLs from the device; next/image can't optimize them
           <img src={url} alt={photo.caption ?? `Team ${team}'s robot`} className="size-full object-cover" draggable={false} />

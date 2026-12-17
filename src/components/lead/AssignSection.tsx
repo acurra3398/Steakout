@@ -7,13 +7,13 @@ import { Button } from "@/components/ui/button";
 import { STATIONS, type Station } from "@/game/types";
 import { useCurrentEvent } from "@/lib/event";
 import { matchLabel } from "@/lib/format";
-import { useNow } from "@/lib/hooks";
+import { useEventStats } from "@/lib/use-stats";
 import type { Assignment, Member } from "@/lib/model";
 import { played, sortMatches, stationLabel, teamAt, teamName } from "@/lib/schedule";
 import { useMember } from "@/lib/session";
 import type { TbaMatch } from "@/lib/tba/types";
 import { cn } from "@/lib/utils";
-import { applySeats, hereToday, OUR_TEAM, shortNames, useAssignments, useCheckins, useMembers } from "./data";
+import { applySeats, OUR_TEAM, shortNames, useAssignments, useCheckins, useMembers } from "./data";
 import { CountChip, GridCell, MatchGrid } from "./MatchGrid";
 import { autoFill, conflicts, diffSeats, setCell, type PlanMatch } from "./rotation";
 import { Card, Chip, Label, Problem, Sheet, Stepper, TextButton, selectClass } from "./ui";
@@ -77,7 +77,6 @@ export function AssignSection() {
   const members = useMembers();
   const checkins = useCheckins(eventKey);
   const assignments = useAssignments(eventKey);
-  const now = useNow();
   const [cell, setCellOpen] = useState<{ matchKey: string; station: Station } | null>(null);
   const [sheet, setSheet] = useState<"fill" | "clear" | null>(null);
 
@@ -85,8 +84,8 @@ export function AssignSection() {
   const active = useMemo(() => (members ?? []).filter((m) => !m.removedAt), [members]);
   const names = useMemo(() => shortNames(members ?? []), [members]);
   const here = useMemo(
-    () => new Set((checkins ?? []).filter((c) => hereToday(c, now)).map((c) => c.scoutId)),
-    [checkins, now],
+    () => new Set((checkins ?? []).filter((c) => c.present).map((c) => c.scoutId)),
+    [checkins],
   );
   const upcomingKeys = useMemo(() => new Set(upcoming.map((m) => m.key)), [upcoming]);
   const rows = useMemo(() => (assignments ?? []).filter((a) => upcomingKeys.has(a.matchKey)), [assignments, upcomingKeys]);
@@ -250,7 +249,7 @@ function CellSheet({
   const inMatch = cell ? rows.filter((r) => r.matchKey === cell.matchKey) : [];
   const onCell = inMatch.filter((r) => r.station === cell?.station).map((r) => r.scoutId);
   const elsewhere = new Map(inMatch.filter((r) => r.station !== cell?.station).map((r) => [r.scoutId, r.station]));
-  // Stable order (no jumping when a row is tapped): checked in first, busy elsewhere last.
+  // Stable order (no jumping when a row is tapped): roster first, busy elsewhere last.
   const sorted = [...members].sort(
     (a, b) =>
       Number(here.has(b.id)) - Number(here.has(a.id)) ||
@@ -296,7 +295,7 @@ function CellSheet({
                 <span
                   className={cn(
                     "flex size-6 shrink-0 items-center justify-center rounded-full border",
-                    on ? "border-ink bg-ink text-white" : "border-line-strong",
+                    on ? "border-primary bg-primary text-primary-foreground" : "border-line-strong",
                   )}
                 >
                   {on && <Check className="size-3.5" strokeWidth={2} />}
@@ -306,7 +305,7 @@ function CellSheet({
                   <span className="tabular block text-[13px] text-ink-3">
                     {other
                       ? `On ${stationLabel(other)} this match. Tap to move here`
-                      : `${here.has(m.id) ? "Here today" : "Not checked in"} · ${load.get(m.id) ?? 0} ${load.get(m.id) === 1 ? "match" : "matches"}`}
+                      : `${here.has(m.id) ? "On roster" : "Off duty"} · ${load.get(m.id) ?? 0} ${load.get(m.id) === 1 ? "match" : "matches"}`}
                   </span>
                 </span>
               </button>
@@ -334,6 +333,7 @@ function AutoFillBody({
   rows: Assignment[];
   onDone: (change: ReturnType<typeof diffSeats>, matches: number) => Promise<void>;
 }) {
+  const stats = useEventStats();
   const [from, setFrom] = useState(upcoming[0].key);
   const [to, setTo] = useState(upcoming[Math.min(upcoming.length, 24) - 1].key);
   const [picked, setPicked] = useState<Set<string>>(() => new Set(members.filter((m) => here.has(m.id)).map((m) => m.id)));
@@ -346,7 +346,8 @@ function AutoFillBody({
   const range = between(upcoming, from, to);
   const keys = new Set(range.map((m) => m.key));
   const before = rows.filter((r) => keys.has(r.matchKey));
-  const plan = autoFill({ matches: range.map(toPlan), schedule: schedule.map(toPlan), scouts, perShift, crewSize: crew, ourTeam: OUR_TEAM });
+  const coverage = new Map(Array.from(stats?.teams ?? [], ([team, s]) => [team, s.played]));
+  const plan = autoFill({ coverage, matches: range.map(toPlan), schedule: schedule.map(toPlan), scouts, perShift, crewSize: crew, ourTeam: OUR_TEAM });
   const change = diffSeats(before, plan);
   const shifts = Math.ceil(range.length / perShift);
   const resting = scouts.length - crew;
@@ -362,7 +363,7 @@ function AutoFillBody({
 
   let explain: string;
   if (!scouts.length) explain = "Pick who's scouting.";
-  else if (crew < 6) explain = `Covers ${crew} of 6 robots each match. 686's next partners and opponents come first.`;
+  else if (crew < 6) explain = `Covers ${crew} of 6 robots each match. Teams with the fewest scouted matches come first.`;
   else if (crew === 6) explain = "One scout on every robot.";
   else explain = `Six watch one robot each. The other ${crew - 6} add a second scout on 686's next partners and opponents.`;
 
@@ -375,7 +376,7 @@ function AutoFillBody({
           <Label>Who&rsquo;s scouting</Label>
           <span className="flex gap-1">
             <TextButton className="h-9 px-2 text-[13px]" onClick={() => setPicked(new Set(members.filter((m) => here.has(m.id)).map((m) => m.id)))}>
-              Checked in
+              Roster
             </TextButton>
             <TextButton className="h-9 px-2 text-[13px]" onClick={() => setPicked(new Set(members.map((m) => m.id)))}>
               Everyone
@@ -389,7 +390,7 @@ function AutoFillBody({
             </Chip>
           ))}
         </div>
-        {here.size === 0 && <p className="text-[13px] text-ink-3">Nobody has checked in today yet, so pick by hand.</p>}
+        {here.size === 0 && <p className="text-[13px] text-ink-3">Choose scouts here or set the event roster first.</p>}
       </div>
 
       <div className="grid grid-cols-2 gap-4">
@@ -421,7 +422,7 @@ function AutoFillBody({
       <Button
         size="xl"
         className="w-full"
-        disabled={busy || !scouts.length || !range.length}
+        disabled={busy || !stats || !scouts.length || !range.length}
         onClick={async () => {
           setBusy(true);
           try {

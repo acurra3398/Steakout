@@ -46,7 +46,7 @@ function StepLine({ step, at, label }: { step: DownloadStep | null; at: Download
       <span
         className={cn(
           "flex size-5 shrink-0 items-center justify-center rounded-full border",
-          done ? "border-good bg-good text-white" : now ? "border-tally bg-tally-soft" : "border-line-strong",
+          done ? "border-good bg-good text-white" : now ? "border-brand bg-brand-soft" : "border-line-strong",
         )}
       >
         {done && <Check className="size-3" strokeWidth={2} />}

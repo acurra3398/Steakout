@@ -40,23 +40,25 @@ function Banner({ memberId }: { memberId: string }) {
   return (
     <>
       {/* Room at the end of the page so the banner never covers the last card. */}
-      <div aria-hidden className="h-24" />
-      <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 px-4 sm:px-6 lg:bottom-4 lg:left-60 lg:px-8">
+      <div aria-hidden className="h-28" />
+      <div data-area="scout" className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-30 px-4 sm:px-6 lg:bottom-4 lg:left-60 lg:px-8">
         <div
           role="status"
-          className="mx-auto flex max-w-3xl items-center gap-3 rounded-[var(--radius-card)] border border-line-strong bg-card py-3 pr-3 pl-4 shadow-[var(--shadow-soft)]"
+          className="mx-auto flex max-w-3xl items-center gap-2 rounded-[var(--radius-card)] border border-brand-line bg-card p-3 shadow-[var(--shadow-float)] sm:gap-3"
         >
-          <span aria-hidden className="size-2 shrink-0 rounded-full bg-tally" />
+          <span aria-hidden className="hidden size-9 shrink-0 items-center justify-center rounded-full bg-brand-soft min-[460px]:flex">
+            <span className="size-2.5 rounded-full bg-brand" />
+          </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-medium">
-              <span className="tabular font-mono">{short}</span> {rest}
+            <p className="text-[15px] leading-5 font-semibold">
+              <span className="tabular font-mono font-bold text-brand-ink">{short}</span> {rest}
             </p>
-            <p className="tabular truncate text-[13px] text-ink-2">
-              <span className={cn(station.startsWith("red") ? "text-red-ink" : "text-blue-ink")}>
+            <p className="tabular text-[13px] leading-[18px] text-ink-2">
+              <span className={cn("font-semibold", station.startsWith("red") ? "text-red-ink" : "text-blue-ink")}>
                 You&rsquo;re {stationName(station)}
               </span>
               {team && <> · {team}</>}
-              <span className="text-ink-3">
+              <span className="inline-block text-ink-3">
                 {" · "}
                 <NexusLink eventKey={next.status.eventKey} /> {asOf(next.status.dataAsOf, next.now)}
               </span>

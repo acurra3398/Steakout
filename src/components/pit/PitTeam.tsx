@@ -130,7 +130,7 @@ export function PitTeam({
         </Link>
       </div>
       {!bundle.teams.some((t) => t.team_number === team) && (
-        <p className="rounded-[10px] bg-warn-soft px-3 py-2 text-[14px] text-warn-ink">
+        <p className="rounded-[12px] bg-warn-soft px-3 py-2 text-[14px] text-warn-ink">
           {team} isn&rsquo;t on this event&rsquo;s team list. Check the number.
         </p>
       )}

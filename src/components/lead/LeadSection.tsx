@@ -1,8 +1,9 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { createContext, useContext, type ReactNode } from "react";
+import { HUE, type Hue } from "@/lib/hues";
 import { cn } from "@/lib/utils";
 
 /**
@@ -38,7 +39,7 @@ export function LeadSections({
   return (
     <div className="lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:gap-8">
       <nav aria-label="Head scout tools" className={cn("lg:sticky lg:top-6", tab && "hidden lg:block")}>
-        <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-card">
+        <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)]">
           <ModeContext.Provider value={{ kind: "list", active: shown, open: tab != null }}>{children}</ModeContext.Provider>
         </ul>
       </nav>
@@ -55,10 +56,15 @@ export function LeadSection({
   title,
   summary,
   href,
+  icon: Icon,
+  hue = "gold",
   children,
 }: {
   id: string;
   title: string;
+  /** The tool's icon in the list, on a tile tinted in `hue`. */
+  icon?: LucideIcon;
+  hue?: Hue;
   /** One short line for the list, like "4 of 6 here". */
   summary?: ReactNode;
   /** Link somewhere else instead of opening here. */
@@ -74,16 +80,21 @@ export function LeadSection({
           href={href ?? `/lead?tab=${id}`}
           aria-current={active ? "page" : undefined}
           className={cn(
-            "flex min-h-16 items-center gap-3 px-4 py-3 transition-colors hover:bg-raised",
+            "flex min-h-16 items-center gap-3 px-4 py-3 transition-colors hover:bg-area-soft/60",
             // With no tool open, the laptop's right pane shows the fallback: mark it there only.
-            active && (mode.open ? "bg-raised" : "lg:bg-raised"),
+            active && (mode.open ? "bg-area-soft" : "lg:bg-area-soft"),
           )}
         >
+          {Icon && (
+            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-[12px]", HUE[hue].soft, HUE[hue].icon)}>
+              <Icon className="size-5" strokeWidth={2} />
+            </span>
+          )}
           <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-medium">{title}</span>
-            {summary && <span className="tabular mt-0.5 block truncate text-[13px] text-ink-3">{summary}</span>}
+            <span className="block text-[16px] font-semibold">{title}</span>
+            {summary && <span className="tabular mt-0.5 block truncate text-[13px] text-ink-2">{summary}</span>}
           </span>
-          <ChevronRight className="size-[18px] shrink-0 text-ink-3" strokeWidth={1.5} />
+          <ChevronRight className="size-[18px] shrink-0 text-area" strokeWidth={2} />
         </Link>
       </li>
     );

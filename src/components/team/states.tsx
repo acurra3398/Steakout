@@ -9,7 +9,7 @@ import { Panel } from "./ui";
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: { href: string; label: string } }) {
   return (
     <Panel>
-      <h2 className="text-[17px] font-medium">{title}</h2>
+      <h2 className="text-[18px] leading-6 font-bold">{title}</h2>
       {children && <p className="mt-1 text-[14px] text-ink-2">{children}</p>}
       {action && (
         <Button asChild size="lg" className="mt-4">
@@ -39,8 +39,8 @@ export function Loading() {
 export function TeamTitle({ team, nickname }: { team: number; nickname?: string }) {
   return (
     <>
-      <span className="tabular font-mono">{team}</span>
-      {nickname && <span className="text-ink-2"> {nickname}</span>}
+      <span className="figure">{team}</span>
+      {nickname && <span className="font-bold text-ink-2"> {nickname}</span>}
     </>
   );
 }

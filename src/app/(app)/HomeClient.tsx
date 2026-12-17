@@ -5,10 +5,9 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CheckinCard } from "@/components/lead/CheckinCard";
-import { MyDaysCard } from "@/components/days/MyDaysCard";
 import { NexusHome } from "@/components/nexus/NexusHome";
 import { Screen } from "@/components/shell/AppShell";
+import { StationChip } from "@/components/team/ui";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { downloadEvent, useCurrentEvent } from "@/lib/event";
@@ -21,7 +20,7 @@ const OUR_TEAM = 686;
 
 function Card({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-[var(--radius-card)] border border-line bg-card p-5", className)}>{children}</section>
+    <section className={cn("rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)] p-5", className)}>{children}</section>
   );
 }
 
@@ -63,7 +62,7 @@ export function HomeClient() {
     return (
       <Screen title="Home">
         <Card>
-          <h2 className="text-[17px] font-medium">No event yet</h2>
+          <h2 className="text-[18px] leading-6 font-bold">No event yet</h2>
           {isLead ? (
             <>
               <p className="mt-1 text-[14px] text-ink-2">Pick the event and everyone&rsquo;s app follows.</p>
@@ -83,7 +82,7 @@ export function HomeClient() {
     return (
       <Screen title="Home">
         <Card>
-          <h2 className="text-[17px] font-medium">Download {eventKey}</h2>
+          <h2 className="text-[18px] leading-6 font-bold">Download {eventKey}</h2>
           <p className="mt-1 text-[14px] text-ink-2">
             Saves the teams, schedule and stats to this phone so scouting works without internet.
           </p>
@@ -115,24 +114,19 @@ export function HomeClient() {
   return (
     <Screen title="Up next">
       <div className="space-y-4">
-        <CheckinCard eventKey={eventKey} place="top" />
-        <MyDaysCard />
         {next && nextTbaMatch ? (
-          <Card>
-            <p className="text-[13px] text-ink-3">Your next match</p>
+          <Card className="border-brand-line bg-[linear-gradient(160deg,var(--color-brand-soft),var(--color-card)_75%)]">
+            <p className="text-[14px] font-semibold text-brand-ink">Your next match</p>
             <div className="mt-2 flex items-end justify-between gap-4">
-              <div>
-                <p className="tabular font-mono text-[28px] leading-none">{matchLabel(next.matchKey)}</p>
-                <p className="mt-2 text-[15px]">
-                  <span className={next.station.startsWith("red") ? "text-red-ink" : "text-blue-ink"}>
-                    {stationLabel(next.station)}
-                  </span>
+              <div className="min-w-0">
+                <p className="figure text-[48px] leading-none text-ink">{matchLabel(next.matchKey)}</p>
+                <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px]">
+                  <StationChip station={next.station}>{stationLabel(next.station)}</StationChip>
                   {nextTeam != null && (
-                    <>
-                      {" · "}
-                      <span className="tabular font-medium">{nextTeam}</span>{" "}
-                      <span className="text-ink-2">{teamName(bundle, nextTeam)}</span>
-                    </>
+                    <span>
+                      <span className="figure text-[17px]">{nextTeam}</span>{" "}
+                      <span className="font-medium text-ink-2">{teamName(bundle, nextTeam)}</span>
+                    </span>
                   )}
                 </p>
               </div>
@@ -141,7 +135,7 @@ export function HomeClient() {
               </Button>
             </div>
             {upcoming.length > 1 && (
-              <p className="tabular mt-4 text-[13px] text-ink-3">
+              <p className="tabular mt-4 border-t border-brand-line/60 pt-3 text-[13px] font-medium text-ink-2">
                 Then {upcoming.slice(1, 4).map((a) => matchLabel(a.matchKey)).join(", ")}
                 {upcoming.length > 4 ? ` and ${upcoming.length - 4} more` : ""}
               </p>
@@ -149,7 +143,7 @@ export function HomeClient() {
           </Card>
         ) : (
           <Card>
-            <p className="text-[13px] text-ink-3">Your next match</p>
+            <p className="text-[14px] font-semibold text-brand-ink">Your next match</p>
             <p className="mt-1 text-[15px]">Nothing assigned right now.</p>
             <Button asChild variant="secondary" className="mt-4">
               <Link href="/scout">Scout any robot</Link>
@@ -160,7 +154,7 @@ export function HomeClient() {
         {unsent > 0 && (
           <Card className="border-warn/30 bg-warn-soft">
             <p className="text-[15px]">
-              <span className="tabular font-medium">{unsent}</span> {unsent === 1 ? "report hasn't" : "reports haven't"} reached
+              <span className="figure">{unsent}</span> {unsent === 1 ? "report hasn't" : "reports haven't"} reached
               the team yet.
             </p>
             <p className="mt-1 text-[14px] text-ink-2">They send on their own once you&rsquo;re online. No signal? Show a code.</p>
@@ -173,22 +167,20 @@ export function HomeClient() {
         {ours && ourStation && (
           <Link
             href={`/team?n=${OUR_TEAM}`}
-            className="flex items-center justify-between rounded-[var(--radius-card)] border border-line bg-card px-5 py-4 transition-colors hover:bg-raised"
+            data-area="teams"
+            className="flex items-center justify-between rounded-[var(--radius-card)] border border-line bg-card px-5 py-4 shadow-[var(--shadow-soft)] transition-colors hover:bg-area-soft"
           >
             <span>
-              <span className="block text-[13px] text-ink-3">686&rsquo;s next match</span>
-              <span className="tabular mt-1 block font-mono text-[17px]">
-                {matchLabel(ours.key)}{" "}
-                <span className={cn("font-sans text-[14px]", ourStation.startsWith("red") ? "text-red-ink" : "text-blue-ink")}>
-                  {stationLabel(ourStation)}
-                </span>
+              <span className="block text-[14px] font-semibold text-area-ink">686&rsquo;s next match</span>
+              <span className="mt-1.5 flex items-center gap-2">
+                <span className="figure text-[26px] leading-none">{matchLabel(ours.key)}</span>
+                <StationChip station={ourStation}>{stationLabel(ourStation)}</StationChip>
               </span>
             </span>
-            <ChevronRight className="size-[18px] text-ink-3" strokeWidth={1.5} />
+            <ChevronRight className="size-5 text-area" strokeWidth={2} />
           </Link>
         )}
         <NexusHome />
-        <CheckinCard eventKey={eventKey} place="bottom" />
       </div>
     </Screen>
   );

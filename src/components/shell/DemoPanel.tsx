@@ -8,7 +8,7 @@ export function DemoPanel({ currentId }: { currentId: string }) {
   if (!isDemo()) return null;
   return (
     <section className="rounded-[var(--radius-card)] border border-dashed border-line-strong bg-card p-5">
-      <h2 className="text-[17px] font-medium">Demo data</h2>
+      <h2 className="text-[18px] leading-6 font-bold">Demo data</h2>
       <p className="mt-1 text-[14px] text-ink-2">
         A made-up event so you can try everything before Supabase is set up. Nothing here leaves this device.
       </p>

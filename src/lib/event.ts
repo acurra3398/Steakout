@@ -4,7 +4,8 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "./db";
 import type { Settings } from "./model";
 import { authHeader } from "./supabase";
-import type { EventBundle, TeamEpa, TeamSeason } from "./tba/types";
+import type { EventBundle, TbaVideo, TeamEpa, TeamSeason } from "./tba/types";
+import { tbaVideoFor } from "./video";
 import { DEMO_EVENT } from "./demo";
 
 /** What the head scout set for everyone. Undefined while loading. */
@@ -79,4 +80,18 @@ export async function refreshEventIfStale(eventKey: string) {
   const anySeason = existing ? await db.seasons.where("team").equals(existing.teams[0]?.team_number ?? -1).first() : null;
   const needSeasons = !anySeason || Date.now() - anySeason.fetchedAt > SEASONS_FRESH_MS;
   await downloadEvent(eventKey, { seasons: needSeasons });
+}
+
+/** Check just this match for newly published footage, keeping the rest of the event intact. */
+export async function refreshMatchVideo(eventKey: string, matchKey: string) {
+  if (eventKey === DEMO_EVENT || !matchKey.startsWith(eventKey + "_")) return;
+  const videos = await getJson<TbaVideo[]>(`/api/tba/video?key=${encodeURIComponent(matchKey)}`);
+  if (!tbaVideoFor({ videos })) return;
+  await db.transaction("rw", db.events, async () => {
+    const bundle = await db.events.get(eventKey);
+    const match = bundle?.matches.find((m) => m.key === matchKey);
+    if (!bundle || !match) return;
+    match.videos = videos;
+    await db.events.put(bundle);
+  });
 }

@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 /** A card, like the rest of the app's. */
 export function NexusCard({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-[var(--radius-card)] border border-line bg-card p-5", className)}>{children}</section>
+    <section className={cn("rounded-[var(--radius-card)] border border-line bg-card p-5 shadow-[var(--shadow-soft)]", className)}>{children}</section>
   );
 }
 
@@ -22,7 +22,7 @@ export function NexusLink({ eventKey, className }: { eventKey: string; className
       rel="noreferrer"
       className={cn("underline decoration-line-strong underline-offset-2 transition-colors hover:text-ink", className)}
     >
-      frc.nexus
+      Nexus
     </a>
   );
 }

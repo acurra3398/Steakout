@@ -67,7 +67,7 @@ export function PitList({ eventKey, bundle }: { eventKey: string; bundle: EventB
           {query ? "No team matches that." : filter === "todo" ? "Every team is done." : "Nothing here yet."}
         </p>
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-card">
+        <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)]">
           {shown.map((t) => {
             const report = pit.get(t.team_number);
             const photos = photoCounts.get(t.team_number) ?? 0;
@@ -80,7 +80,7 @@ export function PitList({ eventKey, bundle }: { eventKey: string; bundle: EventB
                   href={`/pit?n=${t.team_number}`}
                   className="flex min-h-16 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-raised active:bg-raised"
                 >
-                  <span className="tabular w-14 shrink-0 font-mono text-[17px]">{t.team_number}</span>
+                  <span className="figure w-16 shrink-0 text-[20px]">{t.team_number}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px]">{t.nickname}</span>
                     <span className={cn("tabular block truncate text-[13px]", report ? "text-ink-2" : "text-ink-3")}>

@@ -130,7 +130,7 @@ export function EpaCard({ bundle, team }: { bundle: EventBundle; team: number })
       <CardTitle aside={epa.source === "statbotics" ? "From Statbotics" : "Our estimate from TBA scores"}>EPA</CardTitle>
       <div className="mt-3 flex flex-wrap items-end gap-x-8 gap-y-3">
         <div>
-          <p className="tabular font-mono text-[28px] leading-8">{epa.total.toFixed(1)}</p>
+          <p className="figure text-[32px] leading-9">{epa.total.toFixed(1)}</p>
           <p className="tabular text-[13px] text-ink-3">
             {ordinal(rank)} of {here.length} here
           </p>

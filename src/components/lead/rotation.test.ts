@@ -101,7 +101,21 @@ describe("autoFill", () => {
     for (const list of byMatch(seats).values()) expect(list.length).toBe(6);
   });
 
-  it("with too few scouts, covers our next partners and opponents first", () => {
+  it("takes unseen robots, then the least covered, ahead of upcoming partners", () => {
+    const m = match(1, "red1");
+    const coverage = new Map([[m.teams.red2!, 3], [m.teams.red3!, 5], [m.teams.blue1!, 4], [m.teams.blue2!, 1], [m.teams.blue3!, 3]]);
+    const plan = autoFill({ matches: [m], coverage, scouts: scouts(2), perShift: 3, crewSize: 2, ourTeam: OUR });
+    expect(plan.map((s) => s.station)).toEqual(["red1", "blue2"]);
+    expect(coverage.has(OUR)).toBe(false);
+  });
+
+  it("counts planned observations when the same robots return later in the range", () => {
+    const m = match(1);
+    const plan = autoFill({ matches: [m, { ...m, key: "2026x_qm2" }], scouts: scouts(3), perShift: 3, crewSize: 3, ourTeam: OUR });
+    expect(new Set(plan.map((s) => s.station)).size).toBe(6);
+  });
+
+  it("breaks equal-coverage ties with upcoming partners and opponents", () => {
     const matches = [match(1), match(2, "blue2")];
     // Make match 1 share two teams with our match 2.
     matches[0].teams.red3 = matches[1].teams.red1!;

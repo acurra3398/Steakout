@@ -49,7 +49,7 @@ function SelectMark({ on }: { on: boolean }) {
       aria-hidden
       className={cn(
         "flex size-6 shrink-0 items-center justify-center rounded-full border",
-        on ? "border-ink bg-ink text-card" : "border-line-strong",
+        on ? "border-primary bg-primary text-primary-foreground" : "border-line-strong",
       )}
     >
       {on && <Check className="size-4" strokeWidth={2} />}
@@ -83,7 +83,7 @@ export function TeamListPhone({
   onToggle: (team: number) => void;
 }) {
   return (
-    <ul className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-card lg:hidden">
+    <ul className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)] lg:hidden">
       {rows.map((r) => {
         const trust = sortTrust(r, sort);
         const on = selected.includes(r.team);
@@ -92,21 +92,21 @@ export function TeamListPhone({
             {selecting && <SelectMark on={on} />}
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline gap-2">
-                <span className="tabular font-mono text-[17px]">{r.team}</span>
-                <span className="truncate text-[15px] text-ink-2">{r.name}</span>
+                <span className="figure text-[20px]">{r.team}</span>
+                <span className="truncate text-[15px] font-medium text-ink-2">{r.name}</span>
               </span>
               <span className="tabular mt-0.5 block text-[13px] text-ink-3">{meta(r, sort)}</span>
             </span>
-            <span className="shrink-0 text-right">
-              <span className="tabular block text-[17px] font-medium">{sortText(r, sort)}</span>
-              <span className="flex items-center justify-end gap-1.5 text-[12px] text-ink-3">
+            <span className="flex min-w-14 shrink-0 flex-col items-end rounded-[12px] bg-area-soft px-2.5 py-1.5 text-right">
+              <span className="figure block text-[18px] leading-6 text-area-ink">{sortText(r, sort)}</span>
+              <span className="flex items-center justify-end gap-1.5 text-[11px] font-semibold text-area-ink/80">
                 {trust && <TrustDot level={trust.level} />}
                 {sortLabel}
               </span>
             </span>
           </>
         );
-        const cls = "flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-raised";
+        const cls = "flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-area-soft/50";
         return (
           <li key={r.team} className="border-t border-line first:border-t-0">
             {selecting ? (
@@ -153,11 +153,11 @@ export function TeamTable({
     const on = sort === key;
     const Arrow = o && o.ascending !== reverse ? ArrowUp : ArrowDown;
     return (
-      <th key={key} scope="col" className={cn("px-3 py-2 font-normal", align === "right" ? "text-right" : "text-left")} aria-sort={on ? (o && o.ascending !== reverse ? "ascending" : "descending") : undefined}>
+      <th key={key} scope="col" className={cn("px-3 py-2 font-semibold", align === "right" ? "text-right" : "text-left")} aria-sort={on ? (o && o.ascending !== reverse ? "ascending" : "descending") : undefined}>
         <button
           type="button"
           onClick={() => onSort(key)}
-          className={cn("inline-flex h-9 items-center gap-1 rounded-md px-1 text-[13px] hover:bg-raised", on ? "text-ink" : "text-ink-3")}
+          className={cn("inline-flex h-11 items-center gap-1 rounded-full px-2.5 text-[13px] transition-colors", on ? "bg-area-fill text-area-on" : "text-ink-2 hover:bg-area-soft hover:text-area-ink")}
         >
           {label}
           {on && <Arrow className="size-3.5" strokeWidth={1.5} />}
@@ -166,9 +166,9 @@ export function TeamTable({
     );
   };
   return (
-    <div className="hidden overflow-x-auto rounded-[var(--radius-card)] border border-line bg-card lg:block">
+    <div className="hidden overflow-x-auto rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)] lg:block">
       <table className="w-full text-[14px] whitespace-nowrap">
-        <thead className="border-b border-line">
+        <thead className="border-b border-line bg-area-soft/50">
           <tr>
             {selecting && <th className="w-10" />}
             {header("team", "Team", "left")}
@@ -187,7 +187,7 @@ export function TeamTable({
             return (
               <tr
                 key={r.team}
-                className={cn("border-t border-line transition-colors first:border-t-0 hover:bg-raised", selecting && "cursor-pointer")}
+                className={cn("border-t border-line transition-colors first:border-t-0 hover:bg-area-soft/40", selecting && "cursor-pointer")}
                 onClick={selecting ? () => onToggle(r.team) : undefined}
               >
                 {selecting && (
@@ -195,20 +195,20 @@ export function TeamTable({
                     <SelectMark on={on} />
                   </td>
                 )}
-                <td className="px-4 py-2.5">
+                <td className="px-4">
                   {selecting ? (
-                    <span className="flex items-baseline gap-2">
-                      <span className="tabular font-mono">{r.team}</span>
+                    <button type="button" aria-pressed={on} className="flex min-h-11 items-center gap-2">
+                      <span className="figure">{r.team}</span>
                       <span className="truncate text-ink-2">{r.name}</span>
-                    </span>
+                    </button>
                   ) : (
-                    <Link href={`/team?n=${r.team}`} className="flex items-baseline gap-2 hover:underline">
-                      <span className="tabular font-mono">{r.team}</span>
+                    <Link href={`/team?n=${r.team}`} className="flex min-h-11 items-center gap-2 hover:underline">
+                      <span className="figure">{r.team}</span>
                       <span className="truncate text-ink-2">{r.name}</span>
                     </Link>
                   )}
                 </td>
-                <td className="tabular px-4 text-right">{r.rank ?? "–"}</td>
+                <td className="figure px-4 text-right text-[16px] text-area-ink">{r.rank ?? "–"}</td>
                 <td className="tabular px-4 text-right">{formatNumber(r.epa)}</td>
                 <td className="tabular px-4 text-right">{formatNumber(r.opr)}</td>
                 {metrics.map((m) => {
@@ -233,25 +233,25 @@ export function TeamTable({
   );
 }
 
-/** Fixed above the tab bar while picking teams to compare. */
+/** Keep selection actions above the list, clear of the fixed Nexus reminder. */
 export function CompareBar({ selected, onCancel }: { selected: number[]; onCancel: () => void }) {
   const ready = selected.length >= 2;
   return (
-    <div className="pb-safe fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-card lg:bottom-0 lg:left-60">
-      <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
-        <p className="min-w-0 flex-1 text-[14px] text-ink-2">
-          {selected.length ? <span className="tabular font-mono text-ink">{selected.join(", ")}</span> : "Pick 2 or 3 teams"}
+    <div className="sticky top-[env(safe-area-inset-top)] z-20 rounded-[var(--radius-card)] border border-area-line bg-card shadow-[var(--shadow-soft)]">
+      <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 p-2 sm:pl-4">
+        <p aria-live="polite" className="min-w-0 flex-1 basis-full px-2 text-[14px] text-ink-2 min-[480px]:basis-auto min-[480px]:px-0">
+          {selected.length ? <span className="figure text-[17px] text-ink">{selected.join(", ")}</span> : "Pick 2 or 3 teams"}
           {selected.length === 1 && " · pick 1 or 2 more"}
         </p>
-        <Button variant="ghost" size="lg" onClick={onCancel}>
+        <Button variant="ghost" size="lg" className="max-[479px]:flex-1" onClick={onCancel}>
           Cancel
         </Button>
         {ready ? (
-          <Button asChild size="lg">
+          <Button asChild size="lg" className="max-[479px]:flex-1">
             <Link href={`/compare?t=${selected.join(",")}`}>Compare</Link>
           </Button>
         ) : (
-          <Button size="lg" disabled>
+          <Button size="lg" className="max-[479px]:flex-1" disabled>
             Compare
           </Button>
         )}

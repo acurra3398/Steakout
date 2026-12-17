@@ -36,11 +36,9 @@ const EVENT_TABLES: SyncedTable[] = [
   "checkins",
   "videos",
   "picks",
-  "days",
-  "dayAcks",
 ];
 const GLOBAL_TABLES: SyncedTable[] = ["members", "settings"];
-const PUSH_TABLES = (Object.keys(SYNCED) as SyncedTable[]).filter((t) => !READ_ONLY.includes(t));
+const PUSH_TABLES = [...GLOBAL_TABLES, ...EVENT_TABLES].filter((t) => !READ_ONLY.includes(t));
 
 /* ---------- state store for React (useSyncExternalStore) ---------- */
 

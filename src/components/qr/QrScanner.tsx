@@ -160,10 +160,10 @@ export function QrScanner({ onRecords, className }: { onRecords: (r: ScanResult)
             value={paste}
             onChange={(e) => setPaste(e.target.value)}
             rows={2}
-            className="min-w-0 flex-1 rounded-[10px] border border-line-strong bg-card px-3 py-2 font-mono text-[13px]"
+            className="min-w-0 flex-1 rounded-[12px] border border-line-strong bg-card px-3 py-2 font-mono text-[13px]"
             placeholder="SK1…"
           />
-          <button type="submit" className="h-11 rounded-[10px] bg-ink px-4 text-[14px] text-white">
+          <button type="submit" className="h-11 rounded-[12px] bg-ink px-4 text-[14px] text-white">
             Read
           </button>
         </form>

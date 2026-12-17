@@ -19,13 +19,14 @@ import {
 import { ListFrame, Panel, StatColumnHeads, statCells } from "@/components/picks/parts";
 import { PickRow, type PickRowData } from "@/components/picks/PickRow";
 import { TeamSheet, type SheetActions } from "@/components/picks/TeamSheet";
-import { useReorder } from "@/components/picks/useReorder";
+import { useAddDrag, useReorder } from "@/components/picks/useReorder";
 import { Screen } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { useCurrentEvent, useSettings } from "@/lib/event";
 import { compareMatchKeys, relTime } from "@/lib/format";
 import { useNow } from "@/lib/hooks";
+import { liveNotes } from "@/lib/live-notes";
 import type { Note, PickEntry } from "@/lib/model";
 import { bestAvailable, describeAction, pickList } from "@/lib/picks";
 import { useMember } from "@/lib/session";
@@ -106,11 +107,11 @@ export function PicksClient() {
 
   const onDrop = useCallback(
     (team: number, after: number | null) => {
-      if (!eventKey) return;
+      if (!eventKey || !canOrder) return;
       setPending({ team, after, base: entries });
       void moveTeam(eventKey, team, { after }, me).then((place) => setSaid(`${team} moved to number ${place}`));
     },
-    [eventKey, entries, me],
+    [eventKey, entries, me, canOrder],
   );
   const onKeyMove = useCallback(
     (team: number, delta: -1 | 1) => {
@@ -122,6 +123,7 @@ export function PicksClient() {
     },
     [eventKey, list, me],
   );
+  const addDrag = useAddDrag(onDrop);
   const { rowRef, handleProps, dragging } = useReorder({ onDrop, onKeyMove });
 
   const rows = useMemo(() => {
@@ -134,15 +136,17 @@ export function PicksClient() {
       notesBy.set(n.team, [...(notesBy.get(n.team) ?? []), n]);
     }
     // Scouts' notes from each team's most recent scouted match.
-    const lastGame = new Map<number, { matchKey: string; notes: { by: string; body: string }[] }>();
+    type LastGame = NonNullable<PickRowData["lastGame"]>;
+    const lastGame = new Map<number, LastGame>();
     for (const r of stats?.reports ?? []) {
       if (r.discarded || r.deletedAt || !r.submittedAt) continue;
       const cur = lastGame.get(r.team);
       const cmp = cur ? compareMatchKeys(r.matchKey, cur.matchKey) : 1;
       if (cmp < 0) continue;
-      const entry = cmp > 0 || !cur ? { matchKey: r.matchKey, notes: [] as { by: string; body: string }[] } : cur;
+      const entry: LastGame = cmp > 0 || !cur ? { matchKey: r.matchKey, notes: [] } : cur;
+      entry.notes.push(...liveNotes(r).map((n) => n.body));
       const body = typeof r.fields.notes === "string" ? r.fields.notes.trim() : "";
-      if (body) entry.notes.push({ by: firstName(r.scoutName), body });
+      if (body) entry.notes.push(body);
       lastGame.set(r.team, entry);
     }
     const anyPicked = list.ranked.some((e) => e.picked);
@@ -171,7 +175,7 @@ export function PicksClient() {
         cells: statCells(s, bundle?.epa[team]?.total),
         scouted: (s?.played ?? 0) > 0,
         notes: notesBy.get(team) ?? [],
-        lastGame: lastGame.get(team)?.notes.length ? lastGame.get(team)! : null,
+        lastGame: lastGame.get(team) ?? null,
         changed: changed(entry),
         quiet: entry?.lastAction === "seeded",
         best: team === best,
@@ -180,7 +184,7 @@ export function PicksClient() {
     return {
       order,
       ranked: order.map((t, i) => make(t, i + 1)),
-      unranked: list.unranked.map((t) => make(t, null)),
+      unranked: list.unranked.filter((t) => !order.includes(t)).map((t) => make(t, null)),
     };
   }, [list, bundle, members, notes, stats, pending, entries, dragging, meId, now]);
 
@@ -243,7 +247,7 @@ export function PicksClient() {
     return (
       <Screen title="Pick list">
         <Panel>
-          <h2 className="text-[17px] font-medium">No event yet</h2>
+          <h2 className="text-[18px] leading-6 font-bold">No event yet</h2>
           <p className="mt-1 text-[14px] text-ink-2">
             {isLead ? "Pick the event first. The pick list is per event." : "A head scout picks the event. Your app follows on its own."}
           </p>
@@ -261,7 +265,7 @@ export function PicksClient() {
     return (
       <Screen title="Pick list">
         <Panel>
-          <h2 className="text-[17px] font-medium">The event isn&rsquo;t on this phone yet</h2>
+          <h2 className="text-[18px] leading-6 font-bold">The event isn&rsquo;t on this phone yet</h2>
           <p className="mt-1 text-[14px] text-ink-2">Download it on Home to get the team list. The pick list fills in after.</p>
           <Button asChild className="mt-4">
             <Link href="/">Go to Home</Link>
@@ -293,6 +297,15 @@ export function PicksClient() {
         </Panel>
       )}
 
+      {addDrag.preview && (
+        <div className="pointer-events-none fixed inset-0 z-50">
+          {addDrag.preview.line !== null && <div className="absolute inset-x-4 h-1 rounded-full bg-violet-fill lg:left-72" style={{ top: addDrag.preview.line }} />}
+          <div className="figure absolute rounded-xl bg-violet-fill px-4 py-2 text-white shadow-[var(--shadow-float)]" style={{ left: Math.min(addDrag.preview.x + 12, window.innerWidth - 110), top: addDrag.preview.y - 46 }}>
+            {addDrag.preview.team}
+          </div>
+        </div>
+      )}
+      <div data-rank-target className={addDrag.preview ? "rounded-[var(--radius-card)] ring-2 ring-violet" : undefined}>
       {ranked.length > 0 ? (
         <>
           <div className="mb-2 flex items-end px-1">
@@ -325,11 +338,11 @@ export function PicksClient() {
         </>
       ) : (
         <Panel>
-          <h2 className="text-[17px] font-medium">Nobody&rsquo;s ranked yet</h2>
+          <h2 className="text-[18px] leading-6 font-bold">Nobody&rsquo;s ranked yet</h2>
           {canOrder ? (
             <>
               <p className="mt-1 text-[14px] text-ink-2">
-                Start with every team in EPA order, then drag to fix it. Or add teams one at a time below.
+                Drag a team here by its + handle, tap + to add it, or start with EPA order.
               </p>
               <Button size="lg" className="mt-4" onClick={() => void seed(rows.unranked.map((r) => r.team))}>
                 Rank by EPA
@@ -341,10 +354,12 @@ export function PicksClient() {
         </Panel>
       )}
 
+      </div>
+
       {rows.unranked.length > 0 && (
         <section className="mt-8" aria-label="Not ranked yet">
           <div className="mb-2 flex items-center gap-3 px-1">
-            <h2 className="min-w-0 flex-1 text-[17px] font-medium">
+            <h2 className="min-w-0 flex-1 text-[18px] leading-6 font-bold">
               Not ranked yet <span className="tabular text-ink-3">· {rows.unranked.length}</span>
             </h2>
             {canOrder && ranked.length > 0 && (
@@ -353,22 +368,21 @@ export function PicksClient() {
               </Button>
             )}
           </div>
+          <div className="mb-2 hidden justify-end pr-[101px] xl:flex">
+            <StatColumnHeads />
+          </div>
           <ListFrame label="Not ranked yet">
             {rows.unranked.map((row) => (
               <PickRow
                 key={row.team}
                 row={row}
                 rowRef={rowRef(row.team)}
-                handle={null}
+                handle={canOrder ? addDrag.bind(row.team, () => onDrop(row.team, rows.order.at(-1) ?? null)) : null}
                 draggable={false}
-                dragging={false}
+                dragging={addDrag.preview?.team === row.team}
                 flash={flash.has(row.team)}
                 canOrder={canOrder}
-                onAdd={() =>
-                  void moveTeam(eventKey, row.team, { index: Number.MAX_SAFE_INTEGER }, me).then((place) =>
-                    setSaid(`${row.team} added at number ${place}`),
-                  )
-                }
+                onAdd={() => onDrop(row.team, rows.order.at(-1) ?? null)}
                 onPicked={() => void setMark(eventKey, row.team, "picked", !row.entry?.picked, me)}
                 onOpen={(focus) => setSheet({ team: row.team, focus })}
               />

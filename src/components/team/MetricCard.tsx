@@ -2,21 +2,23 @@
 
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
+import { HUE, metricHue } from "@/lib/hues";
 import { cn } from "@/lib/utils";
 import type { MetricView } from "./metric-view";
-import { ChipRow, ChipsLabel, Figure, Meta, Panel, TrustInfo } from "./ui";
+import { ChipRow, ChipsLabel, Figure, HueLabel, Meta, Panel, TrustInfo } from "./ui";
 
 /** One metric: the figure (tap to play it all), its sample and trust, and the clips behind it. */
 export function MetricCard({ view }: { view: MetricView }) {
+  const hue = metricHue(view.def);
   return (
     <Panel>
-      <div className="flex items-start justify-between gap-3">
-        <p className="pt-0.5 text-[13px] text-ink-3">{view.def.label}</p>
+      <div className="flex items-center justify-between gap-3">
+        <HueLabel hue={hue}>{view.def.label}</HueLabel>
         <TrustInfo trust={view.trust} showReason />
       </div>
-      <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <Figure value={view.value} proof={view.proof} label={view.def.label} />
-        <span className="tabular text-[13px] text-ink-2">{view.sub}</span>
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Figure value={view.value} proof={view.proof} label={view.def.label} hue={hue} />
+        <span className="tabular text-[14px] font-medium text-ink-2">{view.sub}</span>
       </div>
       {view.detail && <Meta className="tabular mt-2">{view.detail}</Meta>}
       <MetricChips view={view} />
@@ -56,12 +58,12 @@ export function MetricRow({ view }: { view: MetricView }) {
             <span className="tabular block text-[13px] text-ink-3">{view.sub}</span>
           </span>
         </button>
-        <span className="tabular w-16 shrink-0 text-right text-[17px] font-medium">{view.value}</span>
+        <span className={cn("figure w-16 shrink-0 text-right text-[20px]", HUE[metricHue(view.def)].ink)}>{view.value}</span>
         <TrustInfo trust={view.trust} />
       </div>
       {open && (
         <div className="pb-4 pl-7">
-          {view.proof.length > 0 && <Figure value={view.value} proof={view.proof} label={view.def.label} size="md" />}
+          {view.proof.length > 0 && <Figure value={view.value} proof={view.proof} label={view.def.label} size="md" hue={metricHue(view.def)} />}
           {view.detail && <Meta className="tabular mt-1">{view.detail}</Meta>}
           <MetricChips view={view} />
         </div>

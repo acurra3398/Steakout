@@ -81,7 +81,7 @@ export function youtubeError(code: number): string {
   switch (code) {
     case 2:
     case 100:
-      return "YouTube can't find this video. A head scout can paste a new link";
+      return "This video is unavailable on YouTube. Try again later";
     case 101:
     case 150:
       return "This video can't play inside Steakout. Open it in YouTube";

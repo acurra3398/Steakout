@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 /**
  * Drag to reorder by a handle, with pointer events, for touch and mouse.
@@ -106,7 +106,9 @@ export function useReorder({
     const lastBottom = d.tops[d.tops.length - 1] + d.heights[d.heights.length - 1];
     const raw = clientY + window.scrollY - d.startY;
     const dy = Math.min(Math.max(raw, first - d.tops[d.from]), lastBottom - d.heights[d.from] - d.tops[d.from]);
-    const center = d.tops[d.from] + d.heights[d.from] / 2 + dy;
+    // Clamp only the visual translation. At either end of an equal-height list
+    // a clamped center can never cross the last row's midpoint.
+    const center = d.tops[d.from] + d.heights[d.from] / 2 + raw;
     let to = 0;
     for (let i = 0; i < d.order.length; i++) {
       if (i !== d.from && d.tops[i] + d.heights[i] / 2 < center) to++;
@@ -197,14 +199,17 @@ export function useReorder({
       onPointerMove(e: PointerEvent<HTMLElement>) {
         if (drag.current?.team === team) layout(e.clientY);
       },
-      onPointerUp() {
-        if (drag.current?.team === team) finish(true);
+      onPointerUp(e: PointerEvent<HTMLElement>) {
+        if (drag.current?.team === team) {
+          layout(e.clientY);
+          finish(true);
+        }
       },
       onPointerCancel() {
         if (drag.current?.team === team) finish(false);
       },
       onLostPointerCapture() {
-        if (drag.current?.team === team) finish(true);
+        if (drag.current?.team === team) finish(false);
       },
       onKeyDown(e: KeyboardEvent<HTMLElement>) {
         if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
@@ -217,4 +222,83 @@ export function useReorder({
   );
 
   return { rowRef, handleProps, dragging };
+}
+
+/** Drag a team into the ranked list without moving the source list until drop. */
+export function useAddDrag(onDrop: (team: number, after: number | null) => void) {
+  const [preview, setPreview] = useState<{ team: number; y: number; x: number; line: number | null } | null>(null);
+  const pointer = useRef<{ id: number; x: number; y: number; origin: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+
+  function target(y: number) {
+    const zone = document.querySelector<HTMLElement>("[data-rank-target]");
+    if (!zone) return null;
+    const rect = zone.getBoundingClientRect();
+    if (y < rect.top - 32 || y > rect.bottom + 36) return null;
+    let after: number | null = null;
+    for (const row of zone.querySelectorAll<HTMLElement>("[data-team]")) {
+      const r = row.getBoundingClientRect();
+      if (y < r.top + r.height / 2) return { after, line: r.top };
+      after = Number(row.dataset.team);
+    }
+    return { after, line: rect.bottom };
+  }
+
+  const team = preview?.team;
+  useEffect(() => {
+    if (team === undefined) return;
+    let frame = 0;
+    function scroll() {
+      const p = pointer.current;
+      if (!p) return;
+      const dy = p.y < 80 ? p.y - 80 : Math.max(0, p.y - window.innerHeight + 120);
+      if (dy) {
+        window.scrollBy(0, Math.max(-24, Math.min(24, dy / 3)));
+        const line = target(p.y)?.line ?? null;
+        setPreview((prev) => prev && prev.line !== line ? { ...prev, line } : prev);
+      }
+      frame = requestAnimationFrame(scroll);
+    }
+    frame = requestAnimationFrame(scroll);
+    return () => cancelAnimationFrame(frame);
+  }, [team]);
+
+  function clear() {
+    pointer.current = null;
+    setPreview(null);
+  }
+
+  function bind(team: number, add: () => void) {
+    return {
+      onPointerDown(e: PointerEvent<HTMLButtonElement>) {
+        if (e.button !== 0 || pointer.current) return;
+        suppressClick.current = false;
+        pointer.current = { id: e.pointerId, origin: e.clientY, x: e.clientX, y: e.clientY, moved: false };
+        e.currentTarget.setPointerCapture(e.pointerId);
+      },
+      onPointerMove(e: PointerEvent<HTMLButtonElement>) {
+        const p = pointer.current;
+        if (!p || p.id !== e.pointerId) return;
+        if (!p.moved && Math.abs(e.clientY - p.origin) < 6) return;
+        p.moved = true;
+        p.y = e.clientY;
+        suppressClick.current = true;
+        setPreview({ team, x: e.clientX, y: p.y, line: target(p.y)?.line ?? null });
+      },
+      onPointerUp(e: PointerEvent<HTMLButtonElement>) {
+        const p = pointer.current;
+        if (!p || p.id !== e.pointerId) return;
+        const drop = p.moved ? target(e.clientY) : null;
+        clear();
+        if (drop) onDrop(team, drop.after);
+      },
+      onPointerCancel: clear,
+      onLostPointerCapture: clear,
+      onClick(e: React.MouseEvent<HTMLButtonElement>) {
+        if (!suppressClick.current || e.detail === 0) add();
+        suppressClick.current = false;
+      },
+    };
+  }
+  return { preview, bind };
 }
