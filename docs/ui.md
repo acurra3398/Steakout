@@ -84,3 +84,8 @@ Check phone and desktop screenshots, including long team numbers and the reminde
 - Shift arrows under the clock: back holds the previous phase, so the next taps land in its last tenth of a second, until 10 s after the last tap or until forward is tapped. Forward jumps the clock to the next phase, and "Undo skip" puts it back for 6 s. Phases still come from tap times, so stats and clips need no special cases.
 - The X at the top left cancels the match. If anything was tapped, it asks first; then the draft is deleted from the phone.
 - Pages opened from More (`/pit`, `/prescout`, `/scouts`, `/lead`, `/scan`) show Back to More on phones. Pages that pass `back` keep their own.
+
+## Versions and help
+
+- Every build is stamped with its commit (`NEXT_PUBLIC_BUILD_ID`, set in next.config.ts). `/api/version` returns the live one. `UpdateBanner` checks on open, every 3 minutes and when the app comes back to the front, then shows "New version available" with the build and commit title. Update waits for the new service worker, then reloads. Live scouting (z-50) covers the banner (z-40), so it never interrupts a match. More shows the current build at the bottom.
+- `/help` (More › Help) answers the questions scouts ask at events. When a feature changes, update its answer there too.
