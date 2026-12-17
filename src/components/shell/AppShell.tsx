@@ -11,12 +11,14 @@ import {
   ScanSearch,
   Settings,
   Trophy,
+  CircleHelp,
   Users,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { InstallSheet } from "./InstallPrompt";
+import { UpdateBanner } from "./UpdateBanner";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { NexusBanner } from "@/components/nexus/NexusBanner";
@@ -52,6 +54,7 @@ const NAV: NavItem[] = [
   { href: "/lead", label: "Head scout", icon: ClipboardList, area: "lead", lead: true },
   { href: "/scan", label: "Scan codes", icon: QrCode, area: "lead", lead: true },
   { href: "/scouts", label: "Scoreboard", icon: Trophy, area: "more" },
+  { href: "/help", label: "Help", icon: CircleHelp, area: "more" },
 ];
 
 /** Which area a path belongs to. Team pages and compare are part of Teams. */
@@ -221,6 +224,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <TabBar />
       </div>
       <InstallSheet />
+      <UpdateBanner />
     </ReceiptsProvider>
   );
 }
@@ -237,7 +241,7 @@ const AREA_ICON: Record<Area, LucideIcon> = {
 };
 
 /** A page: a tinted header in the area's color, title row with optional actions, the event line on phones, then content. */
-const MORE_PAGES = ["/pit", "/prescout", "/scouts", "/lead", "/scan"];
+const MORE_PAGES = ["/pit", "/prescout", "/scouts", "/lead", "/scan", "/help"];
 
 export function Screen({
   title,

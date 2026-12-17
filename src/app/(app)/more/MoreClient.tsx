@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { ClipboardList, QrCode, ScanSearch, Trophy, Wrench, type LucideIcon } from "lucide-react";
+import { CircleHelp, ClipboardList, QrCode, ScanSearch, Trophy, Wrench, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { QrShow } from "@/components/qr/QrShow";
@@ -17,6 +17,7 @@ import { encodeRecords } from "@/lib/qr/codec";
 import { useMember } from "@/lib/session";
 import { signOut } from "@/lib/supabase";
 import { DemoPanel } from "@/components/shell/DemoPanel";
+import { BUILD_ID, BUILD_TIME } from "@/components/shell/UpdateBanner";
 import { syncNow } from "@/lib/sync";
 
 /** A link to another area, its icon on a tile in that area's color. */
@@ -73,6 +74,8 @@ export function MoreClient() {
               <Row href="/scan" icon={QrCode} label="Scan codes" area="lead" />
             </>
           )}
+          <div className="border-t border-line" />
+          <Row href="/help" icon={CircleHelp} label="Help" area="more" />
         </nav>
 
         <section id="codes" className="rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)] p-5">
@@ -131,6 +134,10 @@ export function MoreClient() {
             Sign out
           </Button>
         </section>
+        <p className="tabular px-1 text-center text-[12px] text-ink-3">
+          Steakout build <span className="font-mono">{BUILD_ID}</span>
+          {BUILD_TIME ? ` · ${new Date(BUILD_TIME).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : ""}
+        </p>
       </div>
     </Screen>
   );
