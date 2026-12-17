@@ -3,7 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { QrShow } from "@/components/qr/QrShow";
 import { FormFieldInput } from "@/components/forms/FormFieldInput";
@@ -78,8 +78,8 @@ export function ScoutClient() {
 
   const [stage, setStage] = useState<Stage>("setup");
   const [report, setReport] = useState<Report | null>(null);
-  const [matchKey, setMatchKey] = useState<string | null>(params.get("match"));
-  const [station, setStation] = useState<Station>((params.get("station") as Station) || "red1");
+  const [pickedMatch, setMatchKey] = useState<string | null>(params.get("match"));
+  const [pickedStation, setStation] = useState<Station | null>((params.get("station") as Station) || null);
   const [manualTeam, setManualTeam] = useState("");
   const [startPos, setStartPos] = useState<unknown>(null);
   const [fields, setFields] = useState<Record<string, unknown>>({});
@@ -103,9 +103,10 @@ export function ScoutClient() {
     [member.id],
   );
 
-  // Default to my next assignment, else the next match on the schedule.
-  useEffect(() => {
-    if (matchKey || !matches.length || !assignments) return;
+  // Default to my next assignment, else the next match on the schedule. Picks the
+  // user makes override these; they're derived, not copied into state.
+  const defaults = useMemo(() => {
+    if (!matches.length || !assignments) return null;
     const order = new Map(matches.map((m, i) => [m.key, i]));
     const mine = assignments
       .filter((a) => {
@@ -113,19 +114,14 @@ export function ScoutClient() {
         return m && !played(m);
       })
       .sort((a, b) => (order.get(a.matchKey) ?? 0) - (order.get(b.matchKey) ?? 0))[0];
-    if (mine) {
-      setMatchKey(mine.matchKey);
-      setStation(mine.station);
-    } else {
-      setMatchKey((matches.find((m) => !played(m)) ?? matches[0]).key);
-    }
-  }, [matchKey, matches, assignments]);
-
-  // Switching matches picks my assigned station in that match, if I have one.
-  useEffect(() => {
-    const a = assignments?.find((x) => x.matchKey === matchKey);
-    if (a && !params.get("station")) setStation(a.station);
-  }, [matchKey, assignments, params]);
+    return mine
+      ? { matchKey: mine.matchKey, station: mine.station }
+      : { matchKey: (matches.find((m) => !played(m)) ?? matches[0]).key, station: null };
+  }, [matches, assignments]);
+  const matchKey = pickedMatch ?? defaults?.matchKey ?? null;
+  // My assigned station in the chosen match, unless I picked one.
+  const assignedStation = assignments?.find((x) => x.matchKey === matchKey)?.station ?? null;
+  const station: Station = pickedStation ?? assignedStation ?? defaults?.station ?? "red1";
 
   const match = matches.find((m) => m.key === matchKey) ?? null;
   const team = match ? teamAt(match, station) : manualTeam ? Number(manualTeam) : null;
@@ -152,6 +148,8 @@ export function ScoutClient() {
 
   async function start(noShow = false) {
     if (!eventKey || team == null || Number.isNaN(team)) return;
+    // Runs on the Start tap, not during render.
+    // eslint-disable-next-line react-hooks/purity
     const now = Date.now();
     const r: Report = {
       id: newId(),
@@ -298,6 +296,7 @@ export function ScoutClient() {
                 setStartPos(null);
                 setQr(null);
                 setMatchKey(null);
+                setStation(null);
                 setStage("setup");
                 router.replace("/scout");
               }}

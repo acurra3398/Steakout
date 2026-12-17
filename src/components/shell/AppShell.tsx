@@ -17,6 +17,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useBundle, useEventKey } from "@/lib/event";
 import { relTime } from "@/lib/format";
+import { useNow } from "@/lib/hooks";
 import { useMe } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { SyncStatus } from "./SyncStatus";
@@ -58,12 +59,13 @@ function Wordmark() {
 export function EventLine({ className }: { className?: string }) {
   const eventKey = useEventKey();
   const bundle = useBundle(eventKey);
+  const now = useNow();
   if (!eventKey) return <p className={cn("text-[13px] text-ink-3", className)}>No event picked yet</p>;
   if (!bundle) return <p className={cn("text-[13px] text-ink-3", className)}>{eventKey} · not downloaded</p>;
   const name = bundle.event.short_name || bundle.event.name;
   return (
     <p className={cn("tabular truncate text-[13px] text-ink-3", className)}>
-      {name} · stats {relTime(bundle.fetched.tba, Date.now())}
+      {name} · stats {relTime(bundle.fetched.tba, now)}
     </p>
   );
 }

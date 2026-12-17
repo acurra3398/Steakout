@@ -38,8 +38,11 @@ export function LiveScout({
   );
   const [flash, setFlash] = useState<string | null>(null);
   const taps = report.taps;
+  // Rapid taps can land before React re-renders, so the latest list lives in a ref.
   const tapsRef = useRef(taps);
-  tapsRef.current = taps;
+  useEffect(() => {
+    tapsRef.current = taps;
+  }, [taps]);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 100);
@@ -73,7 +76,8 @@ export function LiveScout({
       t.x = position.x;
       t.y = position.y;
     }
-    onTaps([...tapsRef.current, t]);
+    tapsRef.current = [...tapsRef.current, t];
+    onTaps(tapsRef.current);
     setFlash(a.code);
     setTimeout(() => setFlash((f) => (f === a.code ? null : f)), 160);
   }
@@ -83,6 +87,7 @@ export function LiveScout({
     for (let i = list.length - 1; i >= 0; i--) {
       if (!list[i].u) {
         list[i] = { ...list[i], u: 1 };
+        tapsRef.current = list;
         onTaps(list);
         return;
       }

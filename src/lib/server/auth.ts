@@ -1,4 +1,5 @@
 import "server-only";
+import { connection } from "next/server";
 import type { User } from "@supabase/supabase-js";
 import { supabaseAdmin } from "./admin";
 
@@ -46,6 +47,9 @@ export async function requireLead(req: Request) {
 /** Wrap a route handler so HttpErrors become JSON responses. */
 export function route(handler: (req: Request) => Promise<Response>) {
   return async (req: Request) => {
+    // Every API route is per-request (auth headers). Outside the try, so Next can
+    // stop it at build time instead of us turning that into a 500.
+    await connection();
     try {
       return await handler(req);
     } catch (e) {

@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated: the service worker build and the QR decoder.
+    "public/sw.js",
+    "public/swe-worker*",
+    "public/zxing/**",
   ]),
 ]);
 

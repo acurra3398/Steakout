@@ -10,6 +10,7 @@ import { useSync } from "@/components/shell/SyncStatus";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { relTime } from "@/lib/format";
+import { useNow } from "@/lib/hooks";
 import type { SyncedTable } from "@/lib/model";
 import { usePref } from "@/lib/prefs";
 import { encodeRecords } from "@/lib/qr/codec";
@@ -29,6 +30,7 @@ function Row({ href, icon: Icon, label }: { href: string; icon: LucideIcon; labe
 export default function MorePage() {
   const { member, isLead } = useMember();
   const sync = useSync();
+  const now = useNow();
   const [redLeft, setRedLeft] = usePref("redLeft", true);
   const [codes, setCodes] = useState<string[] | null>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
@@ -91,7 +93,7 @@ export default function MorePage() {
             </div>
           )}
           <p className="tabular mt-4 text-[13px] text-ink-3">
-            {sync.lastSyncedAt ? `Last synced ${relTime(sync.lastSyncedAt, Date.now())}` : "Not synced yet"}
+            {sync.lastSyncedAt ? `Last synced ${relTime(sync.lastSyncedAt, now)}` : "Not synced yet"}
             {sync.error ? ` · ${sync.error}` : ""}
           </p>
         </section>

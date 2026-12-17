@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 import { syncNow, syncStore, type SyncState } from "@/lib/sync";
 import { relTime } from "@/lib/format";
+import { useNow } from "@/lib/hooks";
 
 export function useSync(): SyncState {
   return useSyncExternalStore(syncStore.subscribe, syncStore.get, syncStore.get);
@@ -39,7 +40,8 @@ const dot = {
 /** A small status line. Tap to sync now. */
 export function SyncStatus({ className, compact }: { className?: string; compact?: boolean }) {
   const s = useSync();
-  const { tone, label } = describe(s, Date.now());
+  const now = useNow(15_000);
+  const { tone, label } = describe(s, now);
   return (
     <button
       type="button"

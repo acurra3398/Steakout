@@ -2,7 +2,7 @@
 
 import { Share, SquarePlus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Timecode, TrustDot } from "@/components/receipts/Timecode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,14 +14,20 @@ import { requestSync } from "@/lib/sync";
 
 type Platform = "ios" | "android" | "desktop";
 
-function detect(): { platform: Platform; standalone: boolean } {
+type Env = { platform: Platform; standalone: boolean };
+let cachedEnv: Env | null = null;
+const noSubscribe = () => () => {};
+
+function detect(): Env {
+  if (cachedEnv) return cachedEnv;
   const ua = navigator.userAgent;
   const ios = /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
   const android = /Android/.test(ua);
   const standalone =
     window.matchMedia("(display-mode: standalone)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  return { platform: ios ? "ios" : android ? "android" : "desktop", standalone };
+  cachedEnv = { platform: ios ? "ios" : android ? "android" : "desktop", standalone };
+  return cachedEnv;
 }
 
 interface InstallPromptEvent extends Event {
@@ -55,7 +61,8 @@ function Preview() {
 export function WelcomeClient() {
   const me = useMe();
   const router = useRouter();
-  const [env, setEnv] = useState<{ platform: Platform; standalone: boolean } | null>(null);
+  // Device facts never change while the page is open; read them without an effect.
+  const env = useSyncExternalStore(noSubscribe, detect, () => null);
   const [skipInstall, setSkipInstall] = useState(false);
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
   const [mode, setMode] = useState<"slack" | "code">("slack");
@@ -66,7 +73,6 @@ export function WelcomeClient() {
   const joining = useRef(false);
 
   useEffect(() => {
-    setEnv(detect());
     const onPrompt = (e: Event) => {
       e.preventDefault();
       setInstallEvent(e as InstallPromptEvent);

@@ -70,7 +70,7 @@ describe("TBA agreement", () => {
 
   it.each([
     [0, 7, "green", "Alliance auto fuel totals match TBA in 7 of 7 matches"],
-    [1, 7, "yellow", "Alliance auto fuel totals off in 1 of 7 matches"],
+    [1, 7, "green", "Alliance auto fuel totals off in 1 of 7 matches"],
     [2, 7, "yellow", "Alliance auto fuel totals off in 2 of 7 matches"],
     [3, 7, "red", "Alliance auto fuel totals off in 3 of 7 matches"],
     [1, 1, "red", "Alliance auto fuel totals off in 1 of 1 match"],

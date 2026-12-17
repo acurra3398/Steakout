@@ -24,14 +24,11 @@ const MeContext = createContext<Me>({ status: "loading" });
  */
 export function MeProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<{ userId: string | null; provider: string | null } | "loading" | "unconfigured">(
-    "loading",
+    () => (isSupabaseConfigured() ? "loading" : "unconfigured"),
   );
 
   useEffect(() => {
-    if (!isSupabaseConfigured()) {
-      setAuth("unconfigured");
-      return;
-    }
+    if (!isSupabaseConfigured()) return;
     const sb = getSupabase();
     let cancelled = false;
     const apply = async (userId: string | null, provider: string | null) => {

@@ -138,13 +138,13 @@ const SAME_DAY_SECONDS = 12 * 3600;
 function streamIds(marked: MarkedVideo[], matches: TbaMatch[]): Set<string> {
   const streams = new Set<string>();
   const usedBy = new Map<string, Set<string>>();
-  const use = (videoId: string, matchKey: string) => {
+  const markUse = (videoId: string, matchKey: string) => {
     const s = usedBy.get(videoId) ?? new Set<string>();
     s.add(matchKey);
     usedBy.set(videoId, s);
   };
   for (const mk of marked) {
-    use(mk.videoId, mk.matchKey);
+    markUse(mk.videoId, mk.matchKey);
     if (mk.startSeconds >= STREAM_MIN_SECONDS) streams.add(mk.videoId);
   }
   for (const m of matches) {
@@ -152,7 +152,7 @@ function streamIds(marked: MarkedVideo[], matches: TbaMatch[]): Set<string> {
       if (v.type !== "youtube") continue;
       const found = parseYouTube(v.key);
       if (!found) continue;
-      use(found.videoId, m.key);
+      markUse(found.videoId, m.key);
       if (found.t !== undefined) streams.add(found.videoId);
     }
   }
