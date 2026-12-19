@@ -47,6 +47,11 @@ export interface ActionDef {
   onField?: boolean;
   /** Kept so old reports still count, but no longer shown as a button. */
   retired?: boolean;
+  /**
+   * A count action the scout holds down for as long as it lasts (shooting). The tap saves
+   * how long (`d`), and it counts as that many seconds, at least 1, instead of `value`.
+   */
+  timed?: boolean;
 }
 
 export interface ActionGroup {
@@ -124,11 +129,11 @@ export interface MetricResult {
 export interface MetricContext {
   reportId: string;
   /** Taps that were not undone, with corrected times, in time order. */
-  taps: { index: number; t: number; code: string; x?: number; y?: number }[];
+  taps: { index: number; t: number; code: string; x?: number; y?: number; d?: number }[];
   fields: Record<string, unknown>;
   noShow: boolean;
   phaseOf(t: number): string;
-  /** Sum of `value` for count actions on `counter`, optionally within phases. */
+  /** Sum of `value` (seconds held, for timed actions) for count actions on `counter`, optionally within phases. */
   count(counter: string, phases?: string[]): MetricResult;
   /** All taps with one of these codes, optionally within phases. */
   find(codes: string[], phases?: string[]): TapRef[];
@@ -203,7 +208,12 @@ export interface GameConfig {
   tbaAllianceChecks: TbaAllianceCheck[];
   /** Seconds of video to show before a tapped moment. */
   leadIn: number;
-  /** Taps that only say "it happened" (a volley), turned into amounts (fuel) from official scores. */
+  /**
+   * Gaps where the field is stopped (the pause between auto and teleop), in seconds since Start.
+   * Scouting buttons are greyed out so nothing lands in a phase by accident.
+   */
+  pauses?: { start: number; end: number; label: string }[];
+  /** Taps or held seconds (shooting), turned into amounts (fuel) from official scores. */
   estimates?: EstimateDef[];
 }
 
@@ -211,7 +221,7 @@ export interface GameConfig {
  * Scouts tap once per burst instead of counting every piece. The amount per tap comes from the
  * official alliance count: when all three robots were scouted, each robot gets the official total
  * times its share of the taps. Otherwise it uses the event's rate from those fully scouted
- * alliances (or `fallbackPerTap` before there are any), capped at the alliance's official total.
+ * alliances (or `fallbackRate` before there are any), capped at the alliance's official total.
  */
 export interface EstimateDef {
   id: string;
@@ -220,5 +230,8 @@ export interface EstimateDef {
   phases?: string[];
   /** The alliance's official amount for these phases. */
   official(breakdown: TbaAllianceBreakdown): number | null;
-  fallbackPerTap: number;
+  /** Amount per unit of the counter (per tap, or per second for timed actions) before any official score. */
+  fallbackRate: number;
+  /** Words for one unit of the counter, for explanations: "second of shooting". */
+  unit?: string;
 }

@@ -20,7 +20,11 @@ const SECTIONS: { title: string; topics: Topic[] }[] = [
       },
       {
         q: "Do I count every ball?",
-        a: "No. Tap Scored once each time the robot shoots a burst, however many balls go in, and Missed volley when a burst misses. The app works out the fuel from the official score: when we watched all three robots on an alliance, it splits the alliance's real total by who shot more. Strategy mostly needs to know if a team scores a lot or a little, and this is much easier to keep up with.",
+        a: "No. Hold Shooting down for as long as the robot is shooting and let go when it stops. A quick tap counts as one second. Tap Missed volley when a burst misses. The app works out the fuel from the official score: when we watched all three robots on an alliance, it splits the alliance's real total by who shot longest. Strategy mostly needs to know if a team scores a lot or a little, and this is much easier to keep up with.",
+      },
+      {
+        q: "Why did all the buttons go grey?",
+        a: "Robots are stopped for a few seconds between auto and teleop, so nothing can be scored. The buttons come back when teleop starts. If they scored right at the end of auto, tap the left arrow to count it in Auto.",
       },
       {
         q: "Auto ended but the app still says Auto",
@@ -100,7 +104,7 @@ const SECTIONS: { title: string; topics: Topic[] }[] = [
       },
       {
         q: "What does Scores a lot / some / a little mean?",
-        a: "Where a team's average points sit at this event: top third, middle third or bottom third. After each match you scout, Steakout puts that team next to its two alliance partners so you can see who's carrying the alliance.",
+        a: "Where a team's average points sit at this event: top third, middle third or bottom third. After each match you scout, Steakout asks which robot did the most for its alliance, then shows the three side by side. The ★ is how many times scouts picked that team.",
       },
       {
         q: "What is Claims vs reality?",
@@ -146,7 +150,7 @@ const SECTIONS: { title: string; topics: Topic[] }[] = [
       },
       {
         q: "Who's the cow?",
-        a: "Bessie, your scouting buddy. She cheers when you save a match, celebrates at 5, 10, 25, 50 and 100 matches, and tells you what's next on Home. She stays out of the way while a match is running.",
+        a: "Bessie, your scouting buddy. She cheers when you save a match, thanks you for your pick, celebrates at 5, 10, 25, 50 and 100 matches, and tells you what's next on Home. She says something new every 20 seconds, or tap her. She stays out of the way while a match is running.",
       },
       {
         q: "When do I go down to scout?",

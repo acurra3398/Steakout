@@ -39,6 +39,9 @@ export function phaseOf(game: GameConfig, t: number): string {
   return id;
 }
 
+/** A held button counts as the seconds it was held, never less than one (a quick tap). */
+export const heldSeconds = (d: number | undefined) => Math.max(1, (d ?? 0) / 10);
+
 /**
  * A MetricContext for one report.
  *
@@ -61,6 +64,7 @@ export function buildContext(report: Report, game: GameConfig, rates?: Record<st
     const entry: MetricContext["taps"][number] = { index, t: tap.t, code: tap.c };
     if (tap.x !== undefined) entry.x = tap.x;
     if (tap.y !== undefined) entry.y = tap.y;
+    if (tap.d !== undefined) entry.d = tap.d;
     taps.push(entry);
   });
   taps.sort((a, b) => a.t - b.t || a.index - b.index);
@@ -91,7 +95,7 @@ export function buildContext(report: Report, game: GameConfig, rates?: Record<st
       for (let i = 0; i < taps.length; i++) {
         const a = actions.get(taps[i].code);
         if (!a || a.kind !== "count" || a.counter !== counter || !inPhases(i, phases)) continue;
-        value += a.value ?? 1;
+        value += a.timed ? heldSeconds(taps[i].d) : (a.value ?? 1);
         evidence.push(ref(i));
       }
       return { value, evidence };
@@ -101,7 +105,7 @@ export function buildContext(report: Report, game: GameConfig, rates?: Record<st
       if (!def) return { value: 0, evidence: [] };
       const taps = this.count(def.counter, def.phases);
       const n = taps.value as number;
-      const rate = rates?.[id] ?? def.fallbackPerTap;
+      const rate = rates?.[id] ?? def.fallbackRate;
       return { value: n * rate, evidence: taps.evidence, ...(n > 0 ? { estimated: true } : {}) };
     },
     find(codes, phases) {

@@ -83,7 +83,7 @@ export function estimateRates(
       }
     }
 
-    const eventRate = tapSum > 0 ? officialSum / tapSum : def.fallbackPerTap;
+    const eventRate = tapSum > 0 ? officialSum / tapSum : def.fallbackRate;
     for (const { reports: rs, official } of partial) {
       for (const r of rs) {
         const n = taps(r);

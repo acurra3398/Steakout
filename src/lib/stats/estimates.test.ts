@@ -3,7 +3,8 @@ import { rebuilt } from "@/game/rebuilt";
 import { eventStats } from "./index";
 import { report, s, tbaMatch } from "./test-helpers";
 
-const volleys = (n: number, from = 40) => Array.from({ length: n }, (_, i) => [s(from + i * 5), "SV"] as [number, string]);
+/** n bursts of shooting, each held `secs` seconds. */
+const volleys = (n: number, secs = 1, from = 40) => Array.from({ length: n }, (_, i) => ({ t: s(from + i * 5), c: "SV", d: secs * 10 }));
 const breakdown = (red: { auto: number; tele: number }, blue = { auto: 0, tele: 0 }) => ({
   red: { hubScore: { autoCount: red.auto, teleopCount: red.tele }, totalPoints: 0 },
   blue: { hubScore: { autoCount: blue.auto, teleopCount: blue.tele }, totalPoints: 0 },
@@ -14,7 +15,7 @@ const fuel = (stats: ReturnType<typeof eventStats>, team: number) => {
   return m.summary === "average" ? m.mean : null;
 };
 
-describe("volleys turned into fuel", () => {
+describe("shooting time turned into fuel", () => {
   it("splits the official count by share of volleys when the whole alliance was scouted", () => {
     const m = tbaMatch("qm1", [1, 2, 3], [4, 5, 6], breakdown({ auto: 0, tele: 60 }));
     const reports = [
@@ -42,8 +43,20 @@ describe("volleys turned into fuel", () => {
   });
 
   it("guesses with the game's fallback before any official scores", () => {
-    const stats = eventStats({ game: rebuilt, reports: [report({ team: 1, match: "qm1", taps: volleys(2) })], corrections: [], pit: [], bundle: null });
-    expect(fuel(stats, 1)).toBe(16);
+    // 2 bursts of 2 s at the fallback 3 fuel a second.
+    const stats = eventStats({ game: rebuilt, reports: [report({ team: 1, match: "qm1", taps: volleys(2, 2) })], corrections: [], pit: [], bundle: null });
+    expect(fuel(stats, 1)).toBe(12);
+  });
+
+  it("weighs a long burst more than a quick one, and counts a quick tap as a second", () => {
+    const m = tbaMatch("qm1", [1, 2, 3], [4, 5, 6], breakdown({ auto: 0, tele: 50 }));
+    const reports = [
+      report({ team: 1, match: "qm1", taps: volleys(1, 4) }),
+      report({ team: 2, match: "qm1", taps: [{ t: s(40), c: "SV" }] }),
+      report({ team: 3, match: "qm1", taps: [] }),
+    ];
+    const stats = eventStats({ game: rebuilt, reports, corrections: [], pit: [], bundle: { matches: [m] } as never });
+    expect([fuel(stats, 1), fuel(stats, 2), fuel(stats, 3)]).toEqual([40, 10, 0]);
   });
 
   it("doesn't check estimated fuel against the official total it came from", () => {

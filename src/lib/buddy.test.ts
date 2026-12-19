@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterMatchLine, countToday, homeLine, MILESTONES } from "./buddy";
+import { afterMatchLine, countToday, homeLine, MILESTONES, thanksLine } from "./buddy";
 
 describe("buddy lines", () => {
   it("throws a party at milestones", () => {
@@ -25,5 +25,16 @@ describe("buddy lines", () => {
     const now = new Date(2026, 11, 19, 15).getTime();
     const yesterday = new Date(2026, 11, 18, 15).getTime();
     expect(countToday([now - 1000, now - 3600_000, yesterday, null], now)).toBe(2);
+  });
+});
+
+describe("buddy turns", () => {
+  it("says something different on the next turn", () => {
+    const o = { total: 7, today: 3, team: 254, match: "Q4", seed: "report-1" };
+    expect(afterMatchLine(o, 0).text).not.toBe(afterMatchLine(o, 1).text);
+  });
+
+  it("thanks the scout and names their pick", () => {
+    expect(thanksLine({ top: 4050, seed: "r" }).text).toContain("4050");
   });
 });

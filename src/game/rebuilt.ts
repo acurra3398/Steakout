@@ -101,8 +101,8 @@ export const rebuilt: GameConfig = {
     { id: "problem", label: "Problems" },
   ],
   actions: [
-    // One tap per burst of shooting, not per ball. The fuel comes from the official count (estimates below).
-    { code: "SV", label: "Scored", short: "Scored", kind: "count", counter: "volley", value: 1, group: "score", tone: "score" },
+    // Held down while the robot shoots, not tapped per ball. The fuel comes from the official count (estimates below).
+    { code: "SV", label: "Shooting", short: "Shot", kind: "count", counter: "shooting", timed: true, group: "score", tone: "score" },
     // Exact counting, from before volleys. Hidden, but old reports still count.
     { code: "F1", label: "Fuel +1", short: "+1", kind: "count", counter: "fuel", value: 1, group: "score", tone: "score", retired: true },
     { code: "F5", label: "Fuel +5", short: "+5", kind: "count", counter: "fuel", value: 5, group: "score", tone: "score", retired: true },
@@ -195,7 +195,7 @@ export const rebuilt: GameConfig = {
   metrics: [
     { id: "autoFuel", label: "Auto fuel", summary: "average", headline: true, compute: (c) => fuel(c, AUTO, "autoFuel") },
     { id: "teleopFuel", label: "Teleop fuel", summary: "average", headline: true, compute: (c) => fuel(c, TELEOP, "teleopFuel") },
-    { id: "volleys", label: "Scoring volleys", summary: "average", compute: (c) => c.count("volley") },
+    { id: "shooting", label: "Shooting time", unit: "s", summary: "average", compute: (c) => c.count("shooting") },
     { id: "passes", label: "Passes", summary: "average", compute: (c) => c.count("pass", TELEOP) },
     { id: "misses", label: "Missed volleys", summary: "average", higherIsBetter: false, compute: (c) => c.count("miss") },
     {
@@ -342,8 +342,10 @@ export const rebuilt: GameConfig = {
   ],
   leadIn: 3,
   estimates: [
-    // REBUILT robots shoot bursts of about 5 to 15; 8 is the guess until official scores come in.
-    { id: "autoFuel", counter: "volley", phases: AUTO, official: (b) => hub(b).autoCount ?? null, fallbackPerTap: 8 },
-    { id: "teleopFuel", counter: "volley", phases: TELEOP, official: (b) => hub(b).teleopCount ?? null, fallbackPerTap: 8 },
+    // Fuel per second of shooting. 3 is the guess until official scores come in.
+    { id: "autoFuel", counter: "shooting", phases: AUTO, official: (b) => hub(b).autoCount ?? null, fallbackRate: 3, unit: "second of shooting" },
+    { id: "teleopFuel", counter: "shooting", phases: TELEOP, official: (b) => hub(b).teleopCount ?? null, fallbackRate: 3, unit: "second of shooting" },
   ],
+  // Robots are disabled for a few seconds between auto and teleop.
+  pauses: [{ start: 20, end: 23, label: "Teleop starts" }],
 };

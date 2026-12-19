@@ -90,6 +90,21 @@ describe("encodeRecords + assembler", () => {
     expect(done.records[0].record).toEqual(report);
   });
 
+  it("keeps how long each held tap lasted", () => {
+    const report: Report = {
+      ...makeReport(0, 5),
+      taps: [
+        { t: 10, c: "SP", x: 100, y: 200 },
+        { t: 11, c: "SV", d: 42 },
+        { t: 60, c: "FM" },
+        { t: 70, c: "SV", d: 1, u: 1 },
+        { t: 90, c: "SV", d: 300 },
+      ],
+    };
+    const done = complete(scanAll(encodeRecords([{ table: "reports", record: report }])).last);
+    expect(done.records[0].record).toEqual(report);
+  });
+
   it("falls back to plain taps when a tap has x without y", () => {
     const report: Report = { ...makeReport(5, 5), taps: [{ t: 1, c: "F1", x: 10 }, { t: 2, c: "F1", y: 20 }, { t: 3, c: "F1", x: 1, y: 2 }] };
     const done = complete(scanAll(encodeRecords([{ table: "reports", record: report }])).last);

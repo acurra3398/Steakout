@@ -114,17 +114,21 @@ export function HomeClient() {
   const unsent = (myReports ?? []).filter((r) => r.submittedAt && r.dirty).length;
 
   const submitted = (myReports ?? []).filter((r) => r.submittedAt);
-  const buddy = homeLine({
-    today: countToday(submitted.map((r) => r.submittedAt)),
-    total: submitted.length,
-    next: next ? matchLabel(next.matchKey) : null,
-    seed: next?.matchKey ?? String(submitted.length),
-  });
+  const buddy = (turn: number) =>
+    homeLine(
+      {
+        today: countToday(submitted.map((r) => r.submittedAt)),
+        total: submitted.length,
+        next: next ? matchLabel(next.matchKey) : null,
+        seed: next?.matchKey ?? String(submitted.length),
+      },
+      turn,
+    );
 
   return (
     <Screen title="Up next">
       <div className="space-y-4">
-        {myReports !== undefined && <CowBuddy line={buddy} />}
+        {myReports !== undefined && <CowBuddy say={buddy} />}
         {next && nextTbaMatch ? (
           <Card className="border-brand-line bg-[linear-gradient(160deg,var(--color-brand-soft),var(--color-card)_75%)]">
             <p className="text-[14px] font-semibold text-brand-ink">Your next match</p>

@@ -34,6 +34,8 @@ export const Tap = z.object({
   y: z.number().int().min(0).max(1000).optional(),
   /** 1 when the scout undid this tap. Kept so undo is visible in review. */
   u: z.literal(1).optional(),
+  /** How long a held button was held, in tenths (a robot shooting). `t` is when it started. */
+  d: z.number().int().min(1).max(3000).optional(),
 });
 export type Tap = z.infer<typeof Tap>;
 

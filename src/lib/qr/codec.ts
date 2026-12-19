@@ -172,6 +172,7 @@ export function messageId(bytes: Uint8Array): string {
  *   p: [index delta, x, y] each time a located tap's spot changes
  *   n: index deltas of taps with no spot
  *   u: index deltas of undone taps
+ *   d: [index delta, tenths] for taps held down (how long the robot shot)
  *
  * Taps with x but no y (or y but no x) don't fit this, so a report with any of
  * those keeps its plain tap array. The reader accepts either form.
@@ -182,6 +183,7 @@ interface PackedTaps {
   p?: number[];
   n?: number[];
   u?: number[];
+  d?: number[];
 }
 
 function packReport(report: Report): Omit<Report, "taps"> & { taps: PackedTaps | Tap[] } {
@@ -191,6 +193,8 @@ function packReport(report: Report): Omit<Report, "taps"> & { taps: PackedTaps |
   const p: number[] = [];
   const n: number[] = [];
   const u: number[] = [];
+  const d: number[] = [];
+  let lastD = 0;
   let codes = "";
   let lastT = 0;
   let lastP = 0;
@@ -215,11 +219,16 @@ function packReport(report: Report): Omit<Report, "taps"> & { taps: PackedTaps |
       u.push(i - lastU);
       lastU = i;
     }
+    if (tap.d !== undefined) {
+      d.push(i - lastD, tap.d);
+      lastD = i;
+    }
   });
   const packed: PackedTaps = { t, c: codes };
   if (p.length) packed.p = p;
   if (n.length) packed.n = n;
   if (u.length) packed.u = u;
+  if (d.length) packed.d = d;
   return { ...report, taps: packed };
 }
 
@@ -237,6 +246,10 @@ function unpackTaps(packed: Record<string, unknown>): Tap[] {
   const p = packed.p ?? [];
   const n = packed.n ?? [];
   const u = packed.u ?? [];
+  const dur = packed.d ?? [];
+  if (!isIntArray(dur) || dur.length % 2) throw new Error("Tap durations are malformed");
+  const held = new Map<number, number>();
+  for (let k = 0, at = 0; k < dur.length; k += 2) held.set((at += dur[k]), dur[k + 1]);
   if (!isIntArray(t) || typeof c !== "string" || c.length !== t.length * 2) throw new Error("Tap columns don't line up");
   if (!isIntArray(p) || p.length % 3 || !isIntArray(n) || !isIntArray(u)) throw new Error("Tap columns are malformed");
 
@@ -270,6 +283,7 @@ function unpackTaps(packed: Record<string, unknown>): Tap[] {
       tap.y = cy;
     }
     if (undone.has(i)) tap.u = 1;
+    if (held.has(i)) tap.d = held.get(i)!;
     taps.push(tap);
   }
   if (pi !== p.length) throw new Error("Tap spots left over");

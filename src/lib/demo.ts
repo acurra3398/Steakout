@@ -17,7 +17,7 @@ import { isSupabaseConfigured } from "./supabase";
 import type { EventBundle, TbaMatch, TbaTeam, TeamEpa, TeamSeason } from "./tba/types";
 
 export const DEMO_EVENT = "2026demo";
-const DEMO_VERSION = 5;
+const DEMO_VERSION = 6;
 const USER_KEY = "steakout-demo-user";
 
 export function isDemo(): boolean {
@@ -207,13 +207,14 @@ function scoutTaps(r: ReturnType<typeof rng>, t: Truth, sloppy: number): Tap[] {
   const at = (s: number) => Math.round(s * 10);
   const spot = () => ({ x: r.int(60, 230), y: r.int(120, 880) });
   const fuel = (count: number, from: number, to: number) => {
-    // One Scored tap per burst of about 6 to 10 fuel, the way scouts tap now.
-    const volleys = count > 0 ? Math.max(1, Math.round(count / (6 + r.next() * 4))) : 0;
-    const times = Array.from({ length: volleys }, () => r.next() * (to - from) + from).sort((a, b) => a - b);
-    // Like the iPad app: the scout taps the field where the robot shoots from, then Scored.
+    // Bursts of about 6 to 10 fuel. The scout holds Shooting for each, at 2.5 to 4.5 fuel a second.
+    const bursts = count > 0 ? Math.max(1, Math.round(count / (6 + r.next() * 4))) : 0;
+    const rate = 2.5 + r.next() * 2;
+    const times = Array.from({ length: bursts }, () => r.next() * (to - from) + from).sort((a, b) => a - b);
+    // Like the iPad app: the scout taps the field where the robot shoots from, then holds Shooting.
     times.forEach((time, i) => {
       if (i === 0 || r.next() < 0.45) taps.push({ t: at(Math.max(from, time - 0.8)), c: "SP", ...spot() });
-      taps.push({ t: at(time), c: "SV" });
+      taps.push({ t: at(time), c: "SV", d: Math.max(5, Math.round(((count / bursts) / rate) * 10)) });
     });
   };
   const off = (n: number, sd: number) => Math.max(0, Math.round(n + r.normal(0, sd * sloppy)));

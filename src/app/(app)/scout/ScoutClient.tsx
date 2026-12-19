@@ -22,7 +22,7 @@ import { liveNotes, noteMoments, type LiveNote } from "@/lib/live-notes";
 import { newId, type Report, type Tap } from "@/lib/model";
 import { usePref } from "@/lib/prefs";
 import { encodeRecords } from "@/lib/qr/codec";
-import { afterMatchLine, countToday } from "@/lib/buddy";
+import { afterMatchLine, countToday, thanksLine } from "@/lib/buddy";
 import { played, sortMatches, stationLabel, teamAt, teamName } from "@/lib/schedule";
 import { useMember } from "@/lib/session";
 import { save } from "@/lib/sync";
@@ -317,17 +317,31 @@ export function ScoutClient() {
 
   if (stage === "done" && report) {
     const notes = noteMoments([report]);
-    const cheer = afterMatchLine({
-      total: Math.max(1, mine?.length ?? 1),
-      today: Math.max(1, countToday((mine ?? []).map((r) => r.submittedAt))),
-      team: report.team,
-      match: matchLabel(report.matchKey),
-      seed: report.id,
-    });
+    const top = typeof report.fields.topRobot === "number" ? report.fields.topRobot : undefined;
+    const cheer = (turn: number) =>
+      top
+        ? thanksLine({ top, seed: report.id }, turn)
+        : afterMatchLine(
+            {
+              total: Math.max(1, mine?.length ?? 1),
+              today: Math.max(1, countToday((mine ?? []).map((r) => r.submittedAt))),
+              team: report.team,
+              match: matchLabel(report.matchKey),
+              seed: report.id,
+            },
+            turn,
+          );
+    // Saves the scout's "which robot did the most" answer onto the report they just sent.
+    const pickTop = async (team: number) => {
+      const saved = (await db.reports.get(report.id)) ?? report;
+      const next = { ...withoutDirty(saved), fields: { ...saved.fields, topRobot: team } } as Report;
+      await save("reports", next);
+      setReport(next);
+    };
     return (
       <Screen title="Saved">
         <div className="space-y-5">
-          {mine !== undefined && <CowBuddy line={cheer} />}
+          {mine !== undefined && <CowBuddy key={top ? "thanks" : "cheer"} say={cheer} />}
           {qr ? (
             <>
               <p className="text-[15px] text-ink-2">
@@ -339,6 +353,9 @@ export function ScoutClient() {
             <p className="text-[15px] text-ink-2">
               {matchLabel(report.matchKey)} · {report.team} is on its way to the team.
             </p>
+          )}
+          {bundle && (
+            <PartnerCompare matchKey={report.matchKey} team={report.team} bundle={bundle} top={top} onPick={(t) => void pickTop(t)} />
           )}
           <div className="flex gap-2">
             <Button
@@ -361,7 +378,6 @@ export function ScoutClient() {
               <Link href="/">Home</Link>
             </Button>
           </div>
-          {bundle && <PartnerCompare matchKey={report.matchKey} team={report.team} bundle={bundle} />}
           {notes.length > 0 && (
             <section className="rounded-[var(--radius-card)] bg-card p-4 shadow-[var(--shadow-soft)]">
               <h2 className="text-[18px] font-bold">Live notes</h2>

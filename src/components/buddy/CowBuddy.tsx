@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { BuddyLine } from "@/lib/buddy";
 import { cn } from "@/lib/utils";
 
@@ -58,14 +59,32 @@ export function Cow({ mood = "cheer", className }: { mood?: BuddyLine["mood"]; c
   );
 }
 
-/** The cow with a speech bubble. */
-export function CowBuddy({ line, className }: { line: BuddyLine; className?: string }) {
+/**
+ * The cow with a speech bubble. `say` gives the line for each turn: she moves to the next one
+ * every `every` ms, and right away when tapped.
+ */
+export function CowBuddy({ say, every = 20_000, className }: { say: (turn: number) => BuddyLine; every?: number; className?: string }) {
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTurn((t) => t + 1), every);
+    return () => clearInterval(id);
+  }, [every]);
+  const line = say(turn);
   return (
-    <div className={cn("buddy-in flex items-end gap-2", className)} role="status">
+    <button
+      type="button"
+      onClick={() => setTurn((t) => t + 1)}
+      className={cn("flex w-full items-end gap-2 text-left", className)}
+      aria-label={`Bessie says: ${line.text} Tap for something new.`}
+    >
       <Cow mood={line.mood} className="size-16" />
-      <div className="relative mb-3 min-w-0 flex-1 rounded-[16px] rounded-bl-[4px] border border-line bg-card px-3.5 py-2.5 text-[15px] leading-5 font-semibold shadow-[var(--shadow-soft)]">
+      <span
+        key={line.text}
+        role="status"
+        className="buddy-in relative mb-3 min-w-0 flex-1 rounded-[16px] rounded-bl-[4px] border border-line bg-card px-3.5 py-2.5 text-[15px] leading-5 font-semibold shadow-[var(--shadow-soft)]"
+      >
         {line.text}
-      </div>
-    </div>
+      </span>
+    </button>
   );
 }
