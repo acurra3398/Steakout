@@ -11,7 +11,10 @@ import { STATIONS, type Station } from "@/game/types";
  *   Stations rotate between shifts, so everyone watches red and blue.
  * - A crew bigger than 6 doubles up: the extra scouts take a second seat on
  *   686's partners and opponents (the robots in our next match).
- * - A crew smaller than 6 prioritizes teams with the least data.
+ * - A crew smaller than 6 watches 686's partners and opponents first (our next
+ *   two matches), then the teams with the least data. Teams the head scout marked
+ *   "skip" (we already know them) and 686 itself come last, unless the skipped
+ *   team plays with or against us soon.
  * - Nobody is ever on two robots in the same match.
  */
 
@@ -80,6 +83,8 @@ export interface AutoFillOptions {
   schedule?: PlanMatch[];
   /** Distinct scouted matches per team, excluding no-shows and discarded reports. */
   coverage?: ReadonlyMap<number, number>;
+  /** Teams we already know well: only watched when they play with or against 686 soon. */
+  skip?: ReadonlySet<number>;
 }
 
 /** A plan for the matches. Doesn't look at what's already assigned. */
@@ -131,15 +136,21 @@ export function autoFill(opts: AutoFillOptions): Seat[] {
       if (regulars.length === STATIONS.length) {
         regulars.forEach((scout, i) => seats.set(scout, STATIONS[(i + shift) % STATIONS.length]));
       } else {
-        // Prefer unseen teams, then fewer matches. Upcoming partners break ties.
+        // Our partners and opponents first, then the least data. Skipped teams and 686 last.
         const count = (s: Station) => {
           const team = match.teams[s];
           return team == null ? Infinity : coverage.get(team) ?? 0;
         };
+        const tier = (s: Station) => {
+          const team = match.teams[s];
+          if (team == null) return 3;
+          if (team === ourTeam || (opts.skip?.has(team) && score(s) === 0)) return 2;
+          return score(s) > 0 ? 0 : 1;
+        };
         const n = STATIONS.length;
         const turnOf = (i: number) => (((i - shift) % n) + n) % n;
         const ranked = STATIONS.map((s, i) => ({ s, i }))
-          .sort((a, b) => count(a.s) - count(b.s) || score(b.s) - score(a.s) || turnOf(a.i) - turnOf(b.i))
+          .sort((a, b) => tier(a.s) - tier(b.s) || score(b.s) - score(a.s) || count(a.s) - count(b.s) || turnOf(a.i) - turnOf(b.i))
           .slice(0, regulars.length)
           .map((x) => x.s);
         const open = new Set(ranked);

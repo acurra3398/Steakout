@@ -19,6 +19,10 @@ const SECTIONS: { title: string; topics: Topic[] }[] = [
         a: "The moment the robots start moving in auto. Every tap is saved with how many seconds into the match it happened, which is how stats jump to the right spot in the video. If you were a couple of seconds late, that's fine.",
       },
       {
+        q: "Do I count every ball?",
+        a: "No. Tap Scored once each time the robot shoots a burst, however many balls go in, and Missed volley when a burst misses. The app works out the fuel from the official score: when we watched all three robots on an alliance, it splits the alliance's real total by who shot more. Strategy mostly needs to know if a team scores a lot or a little, and this is much easier to keep up with.",
+      },
+      {
         q: "Auto ended but the app still says Auto",
         a: "Tap the right arrow next to the phase name to start the next phase now. If you tapped it by mistake, Undo skip shows for a few seconds.",
       },
@@ -95,6 +99,10 @@ const SECTIONS: { title: string; topics: Topic[] }[] = [
         a: "All three estimate how many points a team adds to its alliance. EPA comes from Statbotics, OPR from The Blue Alliance, and CCWM is OPR minus the points they let the other alliance score. They come from official scores, not our scouting, so they cover every match even the ones we missed.",
       },
       {
+        q: "What does Scores a lot / some / a little mean?",
+        a: "Where a team's average points sit at this event: top third, middle third or bottom third. After each match you scout, Steakout puts that team next to its two alliance partners so you can see who's carrying the alliance.",
+      },
+      {
         q: "What is Claims vs reality?",
         a: "What a team told us in pit scouting, next to what we actually saw. For example: they said they climb level 3, and we saw it 2 of 7 times, with the clips.",
       },
@@ -131,6 +139,14 @@ const SECTIONS: { title: string; topics: Topic[] }[] = [
       {
         q: "How do I get assigned to robots?",
         a: "The head scout marks who's scouting and assigns robots. Home shows your next match and which robot, or Nothing assigned right now.",
+      },
+      {
+        q: "Why am I always watching our partners and opponents?",
+        a: "We don't have enough scouts for all six robots, so auto-fill puts you on the teams in 686's next two matches first: those are the ones our match strategy needs. Then it fills in teams we have the least data on. The head scout can mark the event's best teams as ones we already know, so we stop spending scouts on them.",
+      },
+      {
+        q: "Who's the cow?",
+        a: "Bessie, your scouting buddy. She cheers when you save a match, celebrates at 5, 10, 25, 50 and 100 matches, and tells you what's next on Home. She stays out of the way while a match is running.",
       },
       {
         q: "When do I go down to scout?",

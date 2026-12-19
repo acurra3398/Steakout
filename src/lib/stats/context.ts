@@ -51,7 +51,7 @@ export function phaseOf(game: GameConfig, t: number): string {
  *   are dropped. Phase filters apply to the tap's own time.
  * - `noShow` is passed through; `computeMetrics` turns every value into null.
  */
-export function buildContext(report: Report, game: GameConfig): MetricContext {
+export function buildContext(report: Report, game: GameConfig, rates?: Record<string, number>): MetricContext {
   const { actions } = gameIndex(game);
   const reportId = report.id;
 
@@ -95,6 +95,14 @@ export function buildContext(report: Report, game: GameConfig): MetricContext {
         evidence.push(ref(i));
       }
       return { value, evidence };
+    },
+    estimate(id) {
+      const def = game.estimates?.find((e) => e.id === id);
+      if (!def) return { value: 0, evidence: [] };
+      const taps = this.count(def.counter, def.phases);
+      const n = taps.value as number;
+      const rate = rates?.[id] ?? def.fallbackPerTap;
+      return { value: n * rate, evidence: taps.evidence, ...(n > 0 ? { estimated: true } : {}) };
     },
     find(codes, phases) {
       const set = new Set(codes);
@@ -142,7 +150,7 @@ export function computeMetrics(report: Report, game: GameConfig, ctx: MetricCont
     }
     try {
       const r = m.compute(ctx);
-      out[m.id] = { value: cleanValue(r?.value), evidence: tidyEvidence(r?.evidence ?? []) };
+      out[m.id] = { value: cleanValue(r?.value), evidence: tidyEvidence(r?.evidence ?? []), ...(r?.estimated ? { estimated: true } : {}) };
     } catch {
       out[m.id] = { value: null, evidence: [] };
     }

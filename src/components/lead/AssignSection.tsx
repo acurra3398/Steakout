@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { applySeats, OUR_TEAM, shortNames, useAssignments, useCheckins, useMembers } from "./data";
 import { CountChip, GridCell, MatchGrid } from "./MatchGrid";
 import { autoFill, conflicts, diffSeats, setCell, type PlanMatch } from "./rotation";
+import { SkipTeamsCard, useSkipTeams } from "./SkipTeams";
 import { Card, Chip, Label, Problem, Sheet, Stepper, TextButton, selectClass } from "./ui";
 
 const toPlan = (m: TbaMatch): PlanMatch => ({
@@ -144,6 +145,8 @@ export function AssignSection() {
           </div>
         )}
       </Card>
+
+      <SkipTeamsCard />
 
       {clashes.length > 0 && (
         <Problem>
@@ -334,6 +337,7 @@ function AutoFillBody({
   onDone: (change: ReturnType<typeof diffSeats>, matches: number) => Promise<void>;
 }) {
   const stats = useEventStats();
+  const skip = useSkipTeams();
   const [from, setFrom] = useState(upcoming[0].key);
   const [to, setTo] = useState(upcoming[Math.min(upcoming.length, 24) - 1].key);
   const [picked, setPicked] = useState<Set<string>>(() => new Set(members.filter((m) => here.has(m.id)).map((m) => m.id)));
@@ -347,7 +351,7 @@ function AutoFillBody({
   const keys = new Set(range.map((m) => m.key));
   const before = rows.filter((r) => keys.has(r.matchKey));
   const coverage = new Map(Array.from(stats?.teams ?? [], ([team, s]) => [team, s.played]));
-  const plan = autoFill({ coverage, matches: range.map(toPlan), schedule: schedule.map(toPlan), scouts, perShift, crewSize: crew, ourTeam: OUR_TEAM });
+  const plan = autoFill({ coverage, skip, matches: range.map(toPlan), schedule: schedule.map(toPlan), scouts, perShift, crewSize: crew, ourTeam: OUR_TEAM });
   const change = diffSeats(before, plan);
   const shifts = Math.ceil(range.length / perShift);
   const resting = scouts.length - crew;
@@ -363,7 +367,8 @@ function AutoFillBody({
 
   let explain: string;
   if (!scouts.length) explain = "Pick who's scouting.";
-  else if (crew < 6) explain = `Covers ${crew} of 6 robots each match. Teams with the fewest scouted matches come first.`;
+  else if (crew < 6)
+    explain = `Covers ${crew} of 6 robots each match. 686's next partners and opponents come first, then teams with the least data${skip.size ? `. Skips ${skip.size} ${skip.size === 1 ? "team" : "teams"} we already know` : ""}.`;
   else if (crew === 6) explain = "One scout on every robot.";
   else explain = `Six watch one robot each. The other ${crew - 6} add a second scout on 686's next partners and opponents.`;
 

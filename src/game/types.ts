@@ -45,6 +45,8 @@ export interface ActionDef {
   located?: boolean;
   /** Recorded by tapping the field map instead of a button (a shooting spot). Use with `located`. */
   onField?: boolean;
+  /** Kept so old reports still count, but no longer shown as a button. */
+  retired?: boolean;
 }
 
 export interface ActionGroup {
@@ -111,6 +113,11 @@ export interface MetricResult {
   value: number | boolean | null;
   /** The taps that produced this value. Tapping the stat plays these. */
   evidence: TapRef[];
+  /**
+   * Part of the value is an estimate made from the official score (see EstimateDef), so
+   * checking it against that same official total would prove nothing.
+   */
+  estimated?: boolean;
 }
 
 /** Read-only view of one report that metrics compute from. */
@@ -125,6 +132,8 @@ export interface MetricContext {
   count(counter: string, phases?: string[]): MetricResult;
   /** All taps with one of these codes, optionally within phases. */
   find(codes: string[], phases?: string[]): TapRef[];
+  /** An EstimateDef's amount for this report: its taps times the rate worked out for its match. */
+  estimate(id: string): MetricResult;
 }
 
 export interface MetricDef {
@@ -194,4 +203,22 @@ export interface GameConfig {
   tbaAllianceChecks: TbaAllianceCheck[];
   /** Seconds of video to show before a tapped moment. */
   leadIn: number;
+  /** Taps that only say "it happened" (a volley), turned into amounts (fuel) from official scores. */
+  estimates?: EstimateDef[];
+}
+
+/**
+ * Scouts tap once per burst instead of counting every piece. The amount per tap comes from the
+ * official alliance count: when all three robots were scouted, each robot gets the official total
+ * times its share of the taps. Otherwise it uses the event's rate from those fully scouted
+ * alliances (or `fallbackPerTap` before there are any), capped at the alliance's official total.
+ */
+export interface EstimateDef {
+  id: string;
+  /** Count actions on this counter are the taps. */
+  counter: string;
+  phases?: string[];
+  /** The alliance's official amount for these phases. */
+  official(breakdown: TbaAllianceBreakdown): number | null;
+  fallbackPerTap: number;
 }

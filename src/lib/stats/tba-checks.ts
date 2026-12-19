@@ -196,6 +196,8 @@ export function tbaChecks(game: GameConfig, teams: Map<number, TeamStats>, match
       for (const check of game.tbaAllianceChecks) {
         const raw = check.official(bd);
         if (typeof raw !== "number" || !Number.isFinite(raw)) continue;
+        // Fuel worked out from this same official count can't be checked against it.
+        if (trio.some(({ tm }) => tm!.metrics[check.metric]?.estimated)) continue;
         const parts = trio.map(({ team, tm }) => {
           const mm = tm!.metrics[check.metric];
           const v: Value = mm?.value ?? null;

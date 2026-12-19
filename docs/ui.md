@@ -89,3 +89,10 @@ Check phone and desktop screenshots, including long team numbers and the reminde
 
 - Every build is stamped with its commit (`NEXT_PUBLIC_BUILD_ID`, set in next.config.ts). `/api/version` returns the live one. `UpdateBanner` checks on open, every 3 minutes and when the app comes back to the front, then shows "New version available" with the build and commit title. Update waits for the new service worker, then reloads. Live scouting (z-50) covers the banner (z-40), so it never interrupts a match. More shows the current build at the bottom.
 - `/help` (More › Help) answers the questions scouts ask at events. When a feature changes, update its answer there too.
+
+## Scouting for a small team
+
+- **Volleys, not balls.** REBUILT scouts tap Scored once per burst (`SV`, counter `volley`). `GameConfig.estimates` turns volleys into fuel from the official TBA counts: full-alliance coverage splits the alliance total by share of volleys; otherwise the event's fuel-per-volley rate from those alliances (fallback 8), capped at the alliance total. See src/lib/stats/estimates.ts. Estimated values carry `estimated: true` and skip the TBA alliance check, which would be circular. The old +1/+5/+10 actions are `retired`: hidden, still counted for old reports.
+- **Auto-fill priorities.** With fewer than 6 scouts: 686's next two matches first, then least data. Skipped teams (`settings.skipTeams`, head scout's "Teams we already know" card, migration 20261219000000) and 686 come last unless the skipped team is in our next two matches. With 6+ scouts every robot is covered as before.
+- **Scoring tiers.** `scoringTiers` splits the event into thirds on the consistency metric (points): "Scores a lot / some / a little". Shown in `PartnerCompare` on the Saved screen, next to the two alliance partners.
+- **Bessie the cow** (components/buddy, lines in src/lib/buddy.ts): Saved screen and Home only, never during live scouting. Hops at milestones; no motion with reduced motion.

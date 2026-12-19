@@ -101,12 +101,35 @@ describe("autoFill", () => {
     for (const list of byMatch(seats).values()) expect(list.length).toBe(6);
   });
 
-  it("takes unseen robots, then the least covered, ahead of upcoming partners", () => {
+  it("in our own match, watches the least covered of our partners and opponents, never 686", () => {
     const m = match(1, "red1");
     const coverage = new Map([[m.teams.red2!, 3], [m.teams.red3!, 5], [m.teams.blue1!, 4], [m.teams.blue2!, 1], [m.teams.blue3!, 3]]);
     const plan = autoFill({ matches: [m], coverage, scouts: scouts(2), perShift: 3, crewSize: 2, ourTeam: OUR });
-    expect(plan.map((s) => s.station)).toEqual(["red1", "blue2"]);
+    const stations = plan.map((s) => s.station);
+    expect(stations).toContain("blue2");
+    expect(stations).not.toContain("red1");
     expect(coverage.has(OUR)).toBe(false);
+  });
+
+  it("puts upcoming partners and opponents ahead of teams nobody has seen", () => {
+    const matches = [match(1), match(2, "blue2")];
+    matches[0].teams.red3 = matches[1].teams.red1!;
+    matches[0].teams.blue1 = matches[1].teams.blue3!;
+    // Those two have been seen plenty; the other four never.
+    const coverage = new Map([[matches[0].teams.red3!, 6], [matches[0].teams.blue1!, 6]]);
+    const seats = autoFill({ matches, coverage, scouts: scouts(2), perShift: 2, crewSize: 2, ourTeam: OUR });
+    const first = seats.filter((s) => s.matchKey === matches[0].key).map((s) => s.station).sort();
+    expect(first).toEqual(["blue1", "red3"]);
+  });
+
+  it("leaves skipped teams for last, unless they play with or against us soon", () => {
+    const matches = [match(1), match(2, "blue2")];
+    matches[0].teams.red3 = matches[1].teams.red1!;
+    const skip = new Set([matches[0].teams.red1!, matches[0].teams.red2!, matches[0].teams.red3!]);
+    const seats = autoFill({ matches: [matches[0]], schedule: matches, skip, scouts: scouts(4), perShift: 1, crewSize: 4, ourTeam: OUR });
+    const stations = seats.map((s) => s.station).sort();
+    // red3 is skipped but is in our next match, so it stays; red1 and red2 drop out.
+    expect(stations).toEqual(["blue1", "blue2", "blue3", "red3"]);
   });
 
   it("counts planned observations when the same robots return later in the range", () => {
@@ -115,7 +138,7 @@ describe("autoFill", () => {
     expect(new Set(plan.map((s) => s.station)).size).toBe(6);
   });
 
-  it("breaks equal-coverage ties with upcoming partners and opponents", () => {
+  it("watches upcoming partners and opponents first", () => {
     const matches = [match(1), match(2, "blue2")];
     // Make match 1 share two teams with our match 2.
     matches[0].teams.red3 = matches[1].teams.red1!;

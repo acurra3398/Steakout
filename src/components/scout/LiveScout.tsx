@@ -43,6 +43,12 @@ function phaseAt(seconds: number) {
 }
 
 /** Live scouting: one robot, big buttons, every tap saved with its time into the match. */
+/** "1 volley", "3 volleys", "2 misses", "5 fuel". */
+function countLabel(n: number, counter: string): string {
+  if (n === 1 || counter === "fuel") return `${n} ${counter}`;
+  return `${n} ${/(s|x|ch|sh)$/.test(counter) ? `${counter}es` : `${counter}s`}`;
+}
+
 export function LiveScout({
   report,
   teamName,
@@ -98,7 +104,7 @@ export function LiveScout({
   const alliance = report.station.startsWith("red") ? "red" : "blue";
 
   const live = taps.filter((t) => !t.u);
-  const visible = game.actions.filter((a) => !a.onField && (!a.phases?.length || a.phases.includes(phase.id)));
+  const visible = game.actions.filter((a) => !a.onField && !a.retired && (!a.phases?.length || a.phases.includes(phase.id)));
   // The game's "shot from here" action: tapping the field records one, like the iPad app.
   const spotAction = game.actions.find((a) => a.onField && (!a.phases?.length || a.phases.includes(phase.id)));
   const keyOf = useMemo(() => new Map(visible.map((a, i) => [a.code, KEYS[i]])), [visible]);
@@ -359,7 +365,7 @@ export function LiveScout({
                   const names = [...new Set(g.actions.filter((a) => a.kind === "count").map((a) => a.counter!))];
                   return names.length ? (
                     <p className={cn("tabular rounded-full px-2.5 py-0.5 text-[13px] font-semibold", HUE[g.hue].soft, HUE[g.hue].ink)}>
-                      {names.map((n) => `${counters[n] ?? 0} ${n}`).join(" · ")}
+                      {names.map((n) => countLabel(counters[n] ?? 0, n)).join(" · ")}
                     </p>
                   ) : null;
                 })()}
@@ -375,8 +381,9 @@ export function LiveScout({
                       className={cn(
                         // A key with a lip: it sinks 2px and the lip flattens when pressed.
                         "relative flex items-center justify-center rounded-[14px] border px-2 text-center font-bold transition-[background-color,border-color,box-shadow,transform] duration-100 ease-[var(--ease-out)] active:translate-y-[2px] active:scale-[0.98] active:shadow-[var(--shadow-pressed)]",
-                        "min-h-16",
-                        a.tone === "problem" ? "text-[14px]" : "text-[17px]",
+                        // Two buttons in a group (Scored, Missed): make them extra big, they get tapped all match.
+                        g.actions.length <= 2 ? "min-h-20" : "min-h-16",
+                        a.tone === "problem" ? "text-[14px]" : g.actions.length <= 2 ? "text-[19px]" : "text-[17px]",
                         g.actions.length === 4 && "px-0.5 text-[14px] min-[390px]:text-[15px] sm:text-[17px]",
                         a.tone === "score" && cn("border-transparent shadow-[var(--shadow-press)]", HUE[g.hue].fill),
                         a.tone === "miss" && "border-bad/30 bg-card text-bad-ink shadow-[inset_0_-2px_0_rgb(220_38_38/0.18),0_1px_2px_rgb(20_23_38/0.08)]",

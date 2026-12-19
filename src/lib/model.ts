@@ -233,6 +233,8 @@ export const Settings = z.object({
   nexusEventKey: z.string().nullable().optional(),
   /** Minutes before a shift's first match to tell the scout. Null: 15. */
   nexusHeadsUpMin: z.number().int().nullable().optional(),
+  /** Teams we already know well, for this event: auto-fill watches them only when they play with or against us. */
+  skipTeams: z.object({ eventKey: z.string(), teams: z.array(z.number().int()) }).nullable().optional(),
 });
 export type Settings = z.infer<typeof Settings>;
 

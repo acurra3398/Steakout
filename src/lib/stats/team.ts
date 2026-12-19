@@ -3,6 +3,7 @@ import type { TbaMatch } from "@/lib/tba/types";
 import { compareMatchKeys } from "@/lib/format";
 import { buildContext, computeMetrics, tidyEvidence } from "./context";
 import type { EffectiveReport, Flag } from "./corrections";
+import type { EstimateRates } from "./estimates";
 import type { Trust } from "./trust";
 import { metricTrust } from "./trust";
 
@@ -26,6 +27,7 @@ export interface ScoutValue {
   scoutName: string;
   value: Value;
   evidence: TapRef[];
+  estimated?: boolean;
 }
 
 /** One metric for one robot in one match, with every scout combined. */
@@ -38,6 +40,8 @@ export interface MatchMetric {
   byReport: ScoutValue[];
   /** Did the scouts agree? Null unless two or more scouts have a value. */
   agree: boolean | null;
+  /** Part of the value came from the official score (volleys turned into fuel). */
+  estimated?: boolean;
 }
 
 /** One robot in one match. */
@@ -142,6 +146,8 @@ export interface TeamStats {
 export interface TeamStatsOptions {
   /** TBA matches. When given, match order follows this list; others go after, by key. */
   matches?: TbaMatch[];
+  /** Per report, what a volley-style tap is worth (estimateRates). */
+  rates?: EstimateRates;
 }
 
 // ---------- small math ----------
@@ -204,7 +210,8 @@ function combine(matchKey: string, def: MetricDef, byReport: ScoutValue[]): Matc
       }
     }
   }
-  return { matchKey, value, evidence: tidyEvidence(evidence), byReport, agree };
+  const estimated = byReport.some((s) => s.estimated);
+  return { matchKey, value, evidence: tidyEvidence(evidence), byReport, agree, ...(estimated ? { estimated } : {}) };
 }
 
 // ---------- summaries ----------
@@ -321,7 +328,7 @@ export function teamStats(game: GameConfig, reports: EffectiveReport[], opts: Te
       discarded.set(r.team, list);
       continue;
     }
-    const results = computeMetrics(r, game, buildContext(r, game));
+    const results = computeMetrics(r, game, buildContext(r, game, opts.rates?.get(r.id)));
     let byMatch = groups.get(r.team);
     if (!byMatch) groups.set(r.team, (byMatch = new Map()));
     const list = byMatch.get(r.matchKey) ?? [];
@@ -344,6 +351,7 @@ export function teamStats(game: GameConfig, reports: EffectiveReport[], opts: Te
           scoutName: r.scoutName,
           value: r.results[def.id].value,
           evidence: r.results[def.id].evidence,
+          ...(r.results[def.id].estimated ? { estimated: true } : {}),
         }));
         metrics[def.id] = combine(matchKey, def, byReport);
       }

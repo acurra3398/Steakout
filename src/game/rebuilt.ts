@@ -63,6 +63,17 @@ function climbLevel(ctx: MetricContext): MetricResult {
   return { value: 0, evidence: [] };
 }
 
+/** Fuel in these phases: exact counts from old reports plus volleys turned into fuel. */
+function fuel(c: MetricContext, phases: string[], estimate: string): MetricResult {
+  const counted = c.count("fuel", phases);
+  const est = c.estimate(estimate);
+  return {
+    value: Math.round(((counted.value as number) + (est.value as number)) * 10) / 10,
+    evidence: [...counted.evidence, ...est.evidence],
+    ...(est.estimated ? { estimated: true } : {}),
+  };
+}
+
 const levelOf = (v: unknown): number => (v === "Level1" ? 1 : v === "Level2" ? 2 : v === "Level3" ? 3 : 0);
 const robotKey = (prefix: string, robot: 1 | 2 | 3) => `${prefix}${robot}`;
 const hub = (b: TbaAllianceBreakdown) => (b.hubScore ?? {}) as Record<string, number | undefined>;
@@ -90,9 +101,12 @@ export const rebuilt: GameConfig = {
     { id: "problem", label: "Problems" },
   ],
   actions: [
-    { code: "F1", label: "Fuel +1", short: "+1", kind: "count", counter: "fuel", value: 1, group: "score", tone: "score" },
-    { code: "F5", label: "Fuel +5", short: "+5", kind: "count", counter: "fuel", value: 5, group: "score", tone: "score" },
-    { code: "FT", label: "Fuel +10", short: "+10", kind: "count", counter: "fuel", value: 10, group: "score", tone: "score" },
+    // One tap per burst of shooting, not per ball. The fuel comes from the official count (estimates below).
+    { code: "SV", label: "Scored", short: "Scored", kind: "count", counter: "volley", value: 1, group: "score", tone: "score" },
+    // Exact counting, from before volleys. Hidden, but old reports still count.
+    { code: "F1", label: "Fuel +1", short: "+1", kind: "count", counter: "fuel", value: 1, group: "score", tone: "score", retired: true },
+    { code: "F5", label: "Fuel +5", short: "+5", kind: "count", counter: "fuel", value: 5, group: "score", tone: "score", retired: true },
+    { code: "FT", label: "Fuel +10", short: "+10", kind: "count", counter: "fuel", value: 10, group: "score", tone: "score", retired: true },
     { code: "FM", label: "Missed volley", short: "Miss", kind: "count", counter: "miss", value: 1, group: "score", tone: "miss" },
     { code: "SP", label: "Shooting spot", short: "Spot", kind: "event", group: "score", tone: "score", located: true, onField: true },
     { code: "PS", label: "Passed fuel", short: "Pass", kind: "count", counter: "pass", value: 1, phases: TELEOP, group: "play", tone: "neutral" },
@@ -179,8 +193,9 @@ export const rebuilt: GameConfig = {
     { id: "notes", label: "Notes", section: "Health", input: { kind: "text", long: true } },
   ],
   metrics: [
-    { id: "autoFuel", label: "Auto fuel", summary: "average", headline: true, compute: (c) => c.count("fuel", AUTO) },
-    { id: "teleopFuel", label: "Teleop fuel", summary: "average", headline: true, compute: (c) => c.count("fuel", TELEOP) },
+    { id: "autoFuel", label: "Auto fuel", summary: "average", headline: true, compute: (c) => fuel(c, AUTO, "autoFuel") },
+    { id: "teleopFuel", label: "Teleop fuel", summary: "average", headline: true, compute: (c) => fuel(c, TELEOP, "teleopFuel") },
+    { id: "volleys", label: "Scoring volleys", summary: "average", compute: (c) => c.count("volley") },
     { id: "passes", label: "Passes", summary: "average", compute: (c) => c.count("pass", TELEOP) },
     { id: "misses", label: "Missed volleys", summary: "average", higherIsBetter: false, compute: (c) => c.count("miss") },
     {
@@ -189,7 +204,7 @@ export const rebuilt: GameConfig = {
       summary: "rate",
       headline: true,
       compute: (c) => {
-        const ev = [...c.find(["F1", "F5", "FT"], AUTO), ...c.find(["AC"], AUTO)];
+        const ev = [...c.find(["SV", "F1", "F5", "FT"], AUTO), ...c.find(["AC"], AUTO)];
         return { value: ev.length > 0, evidence: ev };
       },
     },
@@ -239,13 +254,17 @@ export const rebuilt: GameConfig = {
       summary: "average",
       headline: true,
       compute: (c) => {
-        const auto = c.count("fuel", AUTO);
-        const tele = c.count("fuel", TELEOP);
+        const auto = fuel(c, AUTO, "autoFuel");
+        const tele = fuel(c, TELEOP, "teleopFuel");
         const autoClimb = c.find(["AC"], AUTO);
         const climb = climbLevel(c);
         const value =
           (auto.value as number) + (tele.value as number) + (autoClimb.length ? 15 : 0) + 10 * (climb.value as number);
-        return { value, evidence: [...auto.evidence, ...autoClimb, ...tele.evidence, ...climb.evidence] };
+        return {
+          value: Math.round(value * 10) / 10,
+          evidence: [...auto.evidence, ...autoClimb, ...tele.evidence, ...climb.evidence],
+          ...(auto.estimated || tele.estimated ? { estimated: true } : {}),
+        };
       },
     },
   ],
@@ -322,4 +341,9 @@ export const rebuilt: GameConfig = {
     },
   ],
   leadIn: 3,
+  estimates: [
+    // REBUILT robots shoot bursts of about 5 to 15; 8 is the guess until official scores come in.
+    { id: "autoFuel", counter: "volley", phases: AUTO, official: (b) => hub(b).autoCount ?? null, fallbackPerTap: 8 },
+    { id: "teleopFuel", counter: "volley", phases: TELEOP, official: (b) => hub(b).teleopCount ?? null, fallbackPerTap: 8 },
+  ],
 };

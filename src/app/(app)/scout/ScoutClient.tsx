@@ -8,7 +8,9 @@ import { toast } from "sonner";
 import { QrShow } from "@/components/qr/QrShow";
 import { NoteClips } from "@/components/receipts/NoteClips";
 import { FormFieldInput } from "@/components/forms/FormFieldInput";
+import { CowBuddy } from "@/components/buddy/CowBuddy";
 import { LiveScout } from "@/components/scout/LiveScout";
+import { PartnerCompare } from "@/components/scout/PartnerCompare";
 import { Screen } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
 import { game, STATIONS } from "@/game";
@@ -20,6 +22,7 @@ import { liveNotes, noteMoments, type LiveNote } from "@/lib/live-notes";
 import { newId, type Report, type Tap } from "@/lib/model";
 import { usePref } from "@/lib/prefs";
 import { encodeRecords } from "@/lib/qr/codec";
+import { afterMatchLine, countToday } from "@/lib/buddy";
 import { played, sortMatches, stationLabel, teamAt, teamName } from "@/lib/schedule";
 import { useMember } from "@/lib/session";
 import { save } from "@/lib/sync";
@@ -129,6 +132,14 @@ export function ScoutClient() {
   const team = match ? teamAt(match, station) : manualTeam ? Number(manualTeam) : null;
   const alliance = station.startsWith("red") ? "red" : "blue";
 
+  // This scout's submitted reports at the event, for the buddy's counts.
+  const mine = useLiveQuery(
+    async () =>
+      eventKey
+        ? (await db.reports.where("eventKey").equals(eventKey).toArray()).filter((r) => r.scoutId === member.id && r.submittedAt && !r.deletedAt)
+        : [],
+    [eventKey, member.id],
+  );
   const pit = useLiveQuery(
     async () =>
       eventKey && report
@@ -306,9 +317,17 @@ export function ScoutClient() {
 
   if (stage === "done" && report) {
     const notes = noteMoments([report]);
+    const cheer = afterMatchLine({
+      total: Math.max(1, mine?.length ?? 1),
+      today: Math.max(1, countToday((mine ?? []).map((r) => r.submittedAt))),
+      team: report.team,
+      match: matchLabel(report.matchKey),
+      seed: report.id,
+    });
     return (
       <Screen title="Saved">
         <div className="space-y-5">
+          {mine !== undefined && <CowBuddy line={cheer} />}
           {qr ? (
             <>
               <p className="text-[15px] text-ink-2">
@@ -342,6 +361,7 @@ export function ScoutClient() {
               <Link href="/">Home</Link>
             </Button>
           </div>
+          {bundle && <PartnerCompare matchKey={report.matchKey} team={report.team} bundle={bundle} />}
           {notes.length > 0 && (
             <section className="rounded-[var(--radius-card)] bg-card p-4 shadow-[var(--shadow-soft)]">
               <h2 className="text-[18px] font-bold">Live notes</h2>

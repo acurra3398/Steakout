@@ -307,3 +307,34 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Bessie, the scouting buddy (components/buddy). Small moves only, and none with reduced motion. */
+@keyframes buddy-hop {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  25% { transform: translateY(-12px) rotate(-5deg); }
+  50% { transform: translateY(0) rotate(0); }
+  70% { transform: translateY(-6px) rotate(4deg); }
+}
+@keyframes buddy-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+@keyframes buddy-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
+}
+@keyframes buddy-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes buddy-sparkle {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+.buddy-hop { animation: buddy-hop 0.9s var(--ease-out, ease-out) 2; transform-origin: 50% 100%; }
+.buddy-bob { animation: buddy-bob 3s ease-in-out infinite; }
+.buddy-blink { animation: buddy-blink 4s infinite; transform-box: fill-box; transform-origin: center; }
+.buddy-in { animation: buddy-in 0.3s var(--ease-out, ease-out); }
+.buddy-sparkle { animation: buddy-sparkle 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .buddy-hop, .buddy-bob, .buddy-blink, .buddy-in, .buddy-sparkle { animation: none; }
+}
