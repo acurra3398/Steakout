@@ -226,3 +226,20 @@ describe("conflicts", () => {
     expect(conflicts(rows)).toEqual([{ matchKey: "m1", scoutId: "a", stations: ["red1", "blue2"] }]);
   });
 });
+
+it("focuses on just the two previous appearances and optionally watches us", () => {
+  const matches = range(1,4,{4:"red1"});
+  for (const m of matches) m.teams.blue3 = 254;
+  const plan = autoFill({matches, scouts:scouts(6),perShift:2,crewSize:6,ourTeam:OUR,focusOnly:true,watchUs:true});
+  expect(plan.map(a => [a.matchKey,a.station])).toEqual([
+    [matches[1].key,"blue3"],[matches[2].key,"blue3"],[matches[3].key,"red1"],
+  ]);
+});
+
+it("carries earlier assignments into the next batch and respects availability", () => {
+  const schedule = range(1,6);
+  const plan = autoFill({schedule,matches:schedule.slice(2),scouts:scouts(3),perShift:2,crewSize:1,ourTeam:OUR,
+    previous:schedule.slice(0,2).map(m => ({matchKey:m.key,scoutId:"s1",station:"red1"})),
+    available:new Map([["s2",new Set(schedule.slice(4).map(m=>m.key))]])});
+  expect(plan.map(a => a.scoutId)).toEqual(["s3","s3","s2","s2"]);
+});

@@ -125,8 +125,19 @@ async function pushPhotos() {
   if (failed) throw failed;
 }
 
-async function push() {
-  for (const table of PUSH_TABLES) await pushTable(table);
+// Older clients cleared dirty even when a whole batch was denied. Recover the
+// retained IDs once, before reporting how many submissions are outstanding.
+async function recoverRejected() {
+  const rejected = await getMeta<string[]>("rejected");
+  if (!rejected?.length) return;
+  for (const key of rejected) {
+    const table = key.slice(0, key.indexOf(":")) as SyncedTable;
+    if (!PUSH_TABLES.includes(table)) continue;
+    const id = key.slice(table.length + 1);
+    const row = await db.table_(table).get(id);
+    if (row && (table !== "reports" || row.submittedAt != null)) await db.table_(table).update(id, { dirty: 1 });
+  }
+  await setMeta("rejected", []);
 }
 
 /**
@@ -153,18 +164,19 @@ async function pushTable(table: SyncedTable) {
   const sb = getSupabase();
   const t = db.table_(table);
   const dirty = await t.where("dirty").equals(1).toArray();
-  for (let i = 0; i < dirty.length; i += 200) {
-    const batch = dirty.slice(i, i + 200);
+  let denied = 0;
+  async function upload(batch: typeof dirty): Promise<void> {
     const { error } = await sb.from(SYNCED[table].remote).upsert(batch.map(toRemote), { onConflict: "id" });
     if (error) {
-      // Row-level security said no (for example a scout's device holding a head-scout-only row).
-      // Retrying won't help: keep the row on this device, stop pushing it, and remember why.
-      if (error.code === "42501") {
-        const rejected = (await getMeta<string[]>("rejected")) ?? [];
-        await setMeta("rejected", [...rejected, ...batch.map((r) => `${table}:${r.id}`)].slice(-200));
-      } else {
-        throw new Error(`Couldn't upload ${table}: ${error.message}`);
+      if (error.code !== "42501") throw new Error("Couldn’t upload " + table + " — " + error.message);
+      if (batch.length === 1) {
+        denied++;
+        return;
       }
+      const mid = Math.floor(batch.length / 2);
+      await upload(batch.slice(0, mid));
+      await upload(batch.slice(mid));
+      return;
     }
     await db.transaction("rw", t, async () => {
       for (const row of batch) {
@@ -173,6 +185,9 @@ async function pushTable(table: SyncedTable) {
       }
     });
   }
+  for (let i = 0; i < dirty.length; i += 200) await upload(dirty.slice(i, i + 200));
+  if (denied)
+    throw new Error("Permission denied for " + denied + " uploads to " + table + ". Saved here. Check the account or use QR for reports.");
 }
 
 /* ---------- pull ---------- */
@@ -183,9 +198,14 @@ async function pullTable(table: SyncedTable, eventKey: string | null) {
   const sb = getSupabase();
   const cursorKey = `cursor:${table}:${eventKey ?? "*"}`;
   let cursor = (await getMeta<string>(cursorKey)) ?? "1970-01-01T00:00:00Z";
+  const since = new Date(new Date(cursor).getTime() - OVERLAP_MS).toISOString();
+  let after: { time: string; id: string } | undefined;
   for (;;) {
-    const since = new Date(new Date(cursor).getTime() - OVERLAP_MS).toISOString();
-    let q = sb.from(SYNCED[table].remote).select("*").gt("synced_at", since).order("synced_at").limit(1000);
+    let q = sb.from(SYNCED[table].remote).select("*").gt("synced_at", since).order("synced_at").order("id").limit(1000);
+    if (after) {
+      const { time, id } = after;
+      q = q.or("synced_at.gt." + time + ",and(synced_at.eq." + time + ",id.gt." + JSON.stringify(id) + ")");
+    }
     if (eventKey) q = q.eq("event_key", eventKey);
     const { data, error } = await q;
     if (error) throw new Error(`Couldn't download ${table}: ${error.message}`);
@@ -196,6 +216,9 @@ async function pullTable(table: SyncedTable, eventKey: string | null) {
       await setMeta(cursorKey, cursor);
     }
     if (!data || data.length < 1000) break;
+    const id = String(data.at(-1)!.id);
+    if (!last || (after && last === after.time && id === after.id)) throw new Error("Sync stalled while downloading " + table);
+    after = { time: last, id };
   }
 }
 
@@ -246,22 +269,30 @@ export async function syncNow(): Promise<void> {
   }
   running = (async () => {
     try {
+      await recoverRejected();
       await refreshPending();
       if (!isSupabaseConfigured()) return set({ status: "unconfigured" });
       if (typeof navigator !== "undefined" && !navigator.onLine) return set({ status: "offline", live: false });
       const { data } = await getSupabase().auth.getSession();
       if (!data.session) return set({ status: "signed-out", live: false });
       set({ status: "syncing", error: null });
-      // A photo that won't upload must not hold back reports: push them anyway, then report it.
-      let photoError: unknown = null;
-      await pushPhotos().catch((e: unknown) => (photoError = e));
-      await push();
-      for (const t of GLOBAL_TABLES) await pullTable(t, null);
+      // Independent tables continue even when a migration or one account is missing.
+      const failures: string[] = [];
+      const attempt = async (task: Promise<void>) => {
+        try {
+          await task;
+        } catch (e) {
+          failures.push(e instanceof Error ? e.message : String(e));
+        }
+      };
+      await attempt(pushPhotos());
+      for (const t of PUSH_TABLES) await attempt(pushTable(t));
+      for (const t of GLOBAL_TABLES) await attempt(pullTable(t, null));
       const eventKey = await currentEventKey();
-      if (eventKey) for (const t of EVENT_TABLES) await pullTable(t, eventKey);
+      if (eventKey) for (const t of EVENT_TABLES) await attempt(pullTable(t, eventKey));
       subscribe(eventKey);
       await refreshPending();
-      if (photoError) throw photoError;
+      if (failures.length) throw new Error(failures.join(" · "));
       set({ status: "idle", lastSyncedAt: Date.now() });
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);

@@ -2,7 +2,7 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo } from "react";
-import { game } from "@/game";
+import { games } from "@/game";
 import { db } from "./db";
 import { useCurrentEvent } from "./event";
 import type { MatchVideo, Note, Photo } from "./model";
@@ -45,6 +45,8 @@ export function useEventStats(): (EventStats & { videos: Record<string, PlannedV
   return useMemo(() => {
     if (records === undefined || bundle === undefined) return undefined;
     if (!records || !bundle) return null;
+    const game = games.get(bundle.event.year);
+    if (!game || bundle.key !== eventKey) return null;
     const stats = eventStats({
       game,
       reports: records.reports,
@@ -57,5 +59,5 @@ export function useEventStats(): (EventStats & { videos: Record<string, PlannedV
       records.videos.map((v) => ({ matchKey: v.matchKey, videoId: v.videoId, startSeconds: v.startSeconds, source: v.source })),
     );
     return { ...stats, videos };
-  }, [records, bundle]);
+  }, [records, bundle, eventKey]);
 }

@@ -6,6 +6,9 @@ import { Screen } from "@/components/shell/AppShell";
 import { matchLabel } from "@/lib/format";
 import { importRecords } from "@/lib/qr/merge";
 import { useMember } from "@/lib/session";
+import { compatibleReport } from "@/lib/schedule";
+import { game } from "@/game";
+import { useCurrentEvent } from "@/lib/event";
 import { requestSync } from "@/lib/sync";
 
 interface Line {
@@ -30,9 +33,16 @@ function describe(item: ScanResult["records"][number]): string {
 
 export function ScanClient() {
   const { isLead } = useMember();
+  const { eventKey } = useCurrentEvent();
   const [lines, setLines] = useState<Line[]>([]);
 
   async function onRecords({ records, rejected }: ScanResult) {
+    if (!eventKey) throw new Error("Select an event before scanning");
+    const incompatible = records.filter(
+      ({ table, record }) =>
+        record.eventKey !== eventKey || (table === "reports" && (record.submittedAt == null || !compatibleReport(record, eventKey, game))),
+    );
+    records = records.filter((item) => !incompatible.includes(item));
     const result = await importRecords(records);
     const added: Line[] = records.map((item, i) => ({
       key: `${item.record.id}-${Date.now()}`,
@@ -44,8 +54,11 @@ export function ScanClient() {
       text: `${r.table} couldn't be read`,
       outcome: r.reason,
     }));
+    for (const item of incompatible)
+      bad.push({ key: item.record.id + Date.now(), text: describe(item), outcome: "Wrong event, game or match" });
     setLines((l) => [...added, ...bad, ...l].slice(0, 50));
     requestSync(0);
+    return bad.length;
   }
 
   if (!isLead) {
@@ -61,7 +74,7 @@ export function ScanClient() {
       <p className="mb-4 text-[14px] text-ink-2">
         For scouts with no signal. Scanned reports save here and go to the team once this device is online.
       </p>
-      <QrScanner onRecords={onRecords} />
+      {eventKey ? <QrScanner key={eventKey} onRecords={onRecords} /> : <p>Select an event first.</p>}
       {lines.length > 0 && (
         <ul className="mt-6 divide-y divide-line rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)]">
           {lines.map((l) => (

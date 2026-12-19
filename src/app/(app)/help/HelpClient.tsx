@@ -15,12 +15,28 @@ const SECTIONS: { title: string; topics: Topic[] }[] = [
     title: "Scouting a match",
     topics: [
       {
+        q: "Can I practice first?",
+        a: "Open More › Scout training for a practice match. It stays out of the team’s reports. A Super Scout watches alliance interactions, like traffic and defense, and adds observations to the drive team plan.",
+      },
+      {
+        q: "Where are the tower buttons?",
+        a: "Auto has Level 1 and Climb failed. The three teleop levels appear during the final 30 seconds. After the horn use More › My reports to request a correction.",
+      },
+      {
+        q: "What if I lose sight of the robot?",
+        a: "Tap Bookmark to save a replay time. After Done, mark the phases you missed. Teleop fuel includes endgame, so missing either removes the combined total. Use My reports to flag mistakes after submitting.",
+      },
+      {
         q: "When do I hit Start?",
         a: "The moment the robots start moving in auto. Every tap is saved with how many seconds into the match it happened, which is how stats jump to the right spot in the video. If you were a couple of seconds late, that's fine.",
       },
       {
         q: "Do I count every ball?",
-        a: "No. Hold Shooting down for as long as the robot is shooting and let go when it stops. A quick tap counts as one second. Tap Missed volley when a burst misses. The app works out the fuel from the official score: when we watched all three robots on an alliance, it splits the alliance's real total by who shot longest. Strategy mostly needs to know if a team scores a lot or a little, and this is much easier to keep up with.",
+        a: "No. Hold Shooting down for as long as the robot is shooting and let go when it stops. A quick tap counts as one second. Tap Missed volley when a burst misses. Fuel is estimated using shooting time and available scoreboard windows, shift totals or alliance totals. Incomplete coverage uses an event rate or a provisional guess.",
+      },
+      {
+        q: "How do I compare partners?",
+        a: "After Done, choose the robot that contributed most to the alliance. Choose Not sure if you didn’t see all three. The comparison appears before Submit and you can change your answer.",
       },
       {
         q: "Why did all the buttons go grey?",
@@ -36,7 +52,7 @@ const SECTIONS: { title: string; topics: Topic[] }[] = [
       },
       {
         q: "What does tapping the field do?",
-        a: "Each tap on the field marks a spot the robot shot from. Tap a new spot every time they shoot from somewhere else. These build the shot map on the team's page. You don't need to track where the robot drives.",
+        a: "Open Mark shooting spot. Each tap on the field marks a spot the robot shot from. Tap a new spot every time they shoot from somewhere else. These build the shot map on the team's page. You don't need to track where the robot drives.",
       },
       {
         q: "I tapped the wrong thing",
@@ -44,11 +60,11 @@ const SECTIONS: { title: string; topics: Topic[] }[] = [
       },
       {
         q: "I'm scouting the wrong robot or match",
-        a: "Tap the X in the top left, then Throw it away. Nothing from that match is kept. If you hadn't tapped anything yet, it closes right away.",
+        a: "Tap the X in the top left, then Throw it away. Nothing from that match is kept.",
       },
       {
         q: "The robot didn't show up or broke down",
-        a: "If it never came out, tap Robot didn't show up under Start. If it died, tipped or got disabled mid-match, tap that button when it happens. Don't just stop tapping: a quiet report looks like a robot that did nothing.",
+        a: "If it never came out, tap Robot didn't show up under Start. If it stops mid-match, tap Stopped, then Moving again if it recovers. Choose the cause after Done if you know it.",
       },
     ],
   },
@@ -61,7 +77,7 @@ const SECTIONS: { title: string; topics: Topic[] }[] = [
       },
       {
         q: "How do I know my reports reached the team?",
-        a: "More shows Waiting to send with a count. Zero means everything got there. Sync now tries again right away.",
+        a: "More › My reports shows whether each submission is saved here or synced. A QR copy can reach your lead first. More › Sync now retries outstanding uploads.",
       },
       {
         q: "No internet and the head scout needs my data now",
@@ -85,7 +101,7 @@ const SECTIONS: { title: string; topics: Topic[] }[] = [
         a: (
           <>
             How much to trust a number. Red: under 3 matches scouted, or scouts disagree a lot, or it doesn&rsquo;t match The Blue
-            Alliance. Yellow: 3 to 5 matches, some disagreement, or a head scout flagged a report. Green: 6 or more matches and
+            Alliance. Yellow includes uncalibrated estimates, 3 to 5 matches, some disagreement or a flagged report. Green: 6 or more matches and
             everything agrees. Team pages give the reason next to each stat.
           </>
         ),

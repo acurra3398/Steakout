@@ -1,4 +1,6 @@
-import type { Station } from "@/game/types";
+import type { Station, GameConfig } from "@/game/types";
+import type { Report } from "./model";
+import { parseMatchKey } from "./format";
 import type { EventBundle, TbaMatch } from "./tba/types";
 
 const LEVEL_ORDER: Record<string, number> = { qm: 0, ef: 1, qf: 2, sf: 3, f: 4 };
@@ -7,9 +9,7 @@ const LEVEL_ORDER: Record<string, number> = { qm: 0, ef: 1, qf: 2, sf: 3, f: 4 }
 export function sortMatches(matches: TbaMatch[]): TbaMatch[] {
   return [...matches].sort(
     (a, b) =>
-      (LEVEL_ORDER[a.comp_level] ?? 9) - (LEVEL_ORDER[b.comp_level] ?? 9) ||
-      a.set_number - b.set_number ||
-      a.match_number - b.match_number,
+      (LEVEL_ORDER[a.comp_level] ?? 9) - (LEVEL_ORDER[b.comp_level] ?? 9) || a.set_number - b.set_number || a.match_number - b.match_number,
   );
 }
 
@@ -44,9 +44,32 @@ export function stationLabel(s: Station): string {
 
 /** The next match that hasn't been played, optionally only ones with this team. */
 export function nextMatch(bundle: EventBundle, team?: number): TbaMatch | null {
+  return sortMatches(bundle.matches).find((m) => !played(m) && (team == null || stationOf(m, team) != null)) ?? null;
+}
+
+/** A second observer's submission never completes my assignment. */
+export function outstanding<T extends { eventKey: string; scoutId: string; matchKey: string; station: Station; deletedAt?: number | null }>(
+  assignments: T[],
+  reports: Report[],
+) {
+  const key = (a: Pick<T, "eventKey" | "scoutId" | "matchKey" | "station">) => [a.eventKey, a.scoutId, a.matchKey, a.station].join("|");
+  const done = new Set(reports.filter((r) => r.submittedAt != null && !r.deletedAt).map(key));
+  return assignments.filter((a) => !a.deletedAt && !done.has(key(a)));
+}
+
+/** Manual scouting accepts a real qualification number even before TBA publishes a schedule. */
+export function compatibleReport(r: Report, eventKey: string, game: GameConfig) {
+  const parsed = parseMatchKey(r.matchKey);
   return (
-    sortMatches(bundle.matches).find(
-      (m) => !played(m) && (team == null || stationOf(m, team) != null),
-    ) ?? null
+    r.game === game.key &&
+    eventKey === r.eventKey &&
+    eventKey.startsWith(String(game.year)) &&
+    parsed?.eventKey === eventKey &&
+    Number.isSafeInteger(parsed.match) &&
+    parsed.match > 0 &&
+    Number.isSafeInteger(parsed.set) &&
+    parsed.set > 0 &&
+    Number.isSafeInteger(r.team) &&
+    r.team > 0
   );
 }

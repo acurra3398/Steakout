@@ -113,6 +113,8 @@ export interface TapRef {
 }
 
 /** What a metric produced for one report (one robot in one match). */
+export type EstimateSource = "fallback" | "event" | "alliance" | "shifts" | "replay";
+
 export interface MetricResult {
   /** A number (fuel scored, climb level) or a yes/no (climbed, broke down). Null: not applicable. */
   value: number | boolean | null;
@@ -123,6 +125,8 @@ export interface MetricResult {
    * checking it against that same official total would prove nothing.
    */
   estimated?: boolean;
+  sources?: EstimateSource[];
+  officialZero?: boolean;
 }
 
 /** Read-only view of one report that metrics compute from. */

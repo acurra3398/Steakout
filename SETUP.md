@@ -10,6 +10,9 @@ Use Supabase for team data and a Blue Alliance key for event data and match vide
    2. [Shared pick list](supabase/migrations/20261216120000_pick_list.sql)
    3. [Nexus alerts](supabase/migrations/20261217000500_nexus.sql)
    4. [Lead-managed event roster](supabase/migrations/20261217003000_event_roster.sql)
+   5. [Teams we already know](supabase/migrations/20261219000000_skip_teams.sql)
+
+   Verify the schema by running `select skip_teams from public.settings limit 0;` in SQL Editor. It should succeed even with an empty settings table.
 
    Current installations can skip the older daily plan and member video link migrations.
 
@@ -59,13 +62,13 @@ The first person to join becomes a head scout. Create an email account, confirm 
 1. Set a new team code of at least 6 characters before inviting scouts. You can then remove the starter value from your environment.
 2. Pick the event. Everyone's app follows it.
 3. In **Event roster**, select the match scouts. Tap a person's name to promote them to head scout or remove that team-wide access. The roster persists until you change the event or edit it.
-4. Open **Assignments › Auto-fill**. With fewer than six scouts, teams with fewer scouted matches come first. The plan adds one projected observation for each covered robot as it works through the schedule. Teams in 686’s upcoming matches break ties.
+4. Open **Assignments › Auto-fill**. Small crews prioritize partners and opponents in 686’s upcoming matches, then teams with less coverage. Check the preview for breaks.
 
 Scouts should add Steakout to their home screen **before** signing in. On iPhone, Safari and the home-screen app keep separate data, and the welcome screen walks them through it.
 
 ## Live notes and video
 
-Start scouting when auto begins. Tap **Note** or press **N** to mark the moment, then type and save. The time comes from the first tap. Review the notes after **Done**, then submit to share them with the team. They use the report's existing JSON fields, including for offline QR transfer.
+Start scouting when auto begins. Tap **Note** or press **N** to mark the moment, then type and save. The time comes from the first tap. After **Done**, choose the alliance’s top contributor or **Not sure**, review the notes, mark missed phases, then submit to share them with the team. They use the report's existing JSON fields, including for offline QR transfer.
 
 Tap a timestamp on **Saved**, in **Teams › Scouted matches** or in head scout review. Steakout uses the match's YouTube video from The Blue Alliance when available. It starts the clip three seconds early and displays the note under the video at the recorded time. When the match has no video yet, the notes remain readable. The player checks the match on The Blue Alliance when it opens and every minute while waiting. The pick list shows plain text from each team's latest scouted match. If the video starts before the action, a head scout can pause at the start of auto and tap **Auto starts here**.
 

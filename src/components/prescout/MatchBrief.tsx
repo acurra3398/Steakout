@@ -49,7 +49,7 @@ export function MatchBrief({
   const result = resultFor(match, OUR_TEAM);
   const groups: { title: string; color: Color; teams: number[] }[] = ours
     ? [
-        { title: "With us", color: ours.color, teams: ours.partners },
+        { title: "Our alliance", color: ours.color, teams: [OUR_TEAM, ...ours.partners] },
         { title: "Against us", color: ours.color === "red" ? "blue" : "red", teams: ours.opponents },
       ]
     : (["red", "blue"] as const).map((c) => ({
@@ -71,7 +71,13 @@ export function MatchBrief({
       <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1">
         {ours && <AllianceTag color={ours.color} />}
         <p className="tabular min-w-0 flex-1 text-[14px] text-ink-2">
-          {[when, result?.result ? `${result.result === "W" ? "Won" : result.result === "L" ? "Lost" : "Tied"} ${result.ours}–${result.theirs}` : null, index ? ownerText : null]
+          {[
+            when,
+            result?.result
+              ? `${result.result === "W" ? "Won" : result.result === "L" ? "Lost" : "Tied"} ${result.ours}–${result.theirs}`
+              : null,
+            index ? ownerText : null,
+          ]
             .filter(Boolean)
             .join(" · ")}
         </p>
@@ -81,6 +87,17 @@ export function MatchBrief({
           </Button>
         )}
       </div>
+
+      <NotesPanel
+        eventKey={eventKey}
+        kind="brief"
+        matchKey={match.key}
+        member={member}
+        isLead={isLead}
+        title="Drive team plan"
+        placeholder="Auto lanes, roles, biggest risk and fallback. After the match, what changed?"
+        empty="Agree on auto lanes, roles and a backup plan. A Super Scout can watch traffic, defense and partner coordination for the alliance."
+      />
 
       {groups.map((g) => (
         <section key={g.title} className="space-y-2">
@@ -101,17 +118,6 @@ export function MatchBrief({
           ))}
         </section>
       ))}
-
-      <NotesPanel
-        eventKey={eventKey}
-        kind="brief"
-        matchKey={match.key}
-        member={member}
-        isLead={isLead}
-        title="Brief notes"
-        placeholder="Who to watch, who to defend, what our drivers should know"
-        empty="No notes on this match yet."
-      />
 
       {isLead && index && members && (
         <ScoutPicker
@@ -137,7 +143,8 @@ function latestNote(notes: Note[] | undefined, team: number): Note | null {
 function formatSummary(s: MetricSummary): { value: string; detail: string | null } {
   if (s.summary === "rate") return { value: pct(s.rate), detail: s.n ? `${s.yes} of ${s.n}` : null };
   if (s.summary === "best") return { value: s.best == null ? "–" : String(s.best), detail: null };
-  return { value: s.mean == null ? "–" : s.mean.toFixed(1), detail: null };
+  const estimated = s.matches.some((m) => m.estimated);
+  return { value: s.mean == null ? "–" : estimated ? "≈" + Math.round(s.mean) : s.mean.toFixed(1), detail: s.n ? "n=" + s.n : null };
 }
 
 /** One team in a brief: EPA, the headline stats, claims against reality, pit notes, the newest pre-scout note. */
@@ -162,6 +169,14 @@ function BriefTeam({
   pit: PitReport | null;
   note: Note | null;
 }) {
+  const points = stats?.metrics.points;
+  const latest = stats?.matches
+    .slice()
+    .reverse()
+    .flatMap((m) => m.reports)
+    .map((r) => r.report.fields.notes)
+    .find((n): n is string => typeof n === "string" && !!n.trim());
+  const sources = [...new Set(points?.matches.flatMap((m) => m.sources ?? []) ?? [])];
   const texts = pit ? pitText.filter((f) => typeof pit.fields[f.id] === "string" && (pit.fields[f.id] as string).trim()) : [];
   return (
     <Card>
@@ -184,7 +199,7 @@ function BriefTeam({
               const f = s ? formatSummary(s) : { value: "–", detail: null };
               return (
                 <div key={m.id} className="min-w-0">
-                  <dt className="truncate text-[12px] text-ink-3">{m.label}</dt>
+                  <dt className="text-[12px] text-ink-3">{m.label}</dt>
                   <dd className="tabular font-mono text-[17px] leading-6">
                     {f.value}
                     {f.detail && <span className="ml-1 font-sans text-[12px] text-ink-3">{f.detail}</span>}
@@ -194,15 +209,29 @@ function BriefTeam({
             })}
           </dl>
           <p className="tabular mt-2 text-[13px] text-ink-3">
+            {points?.summary === "average" && points.n > 4 && points.recent != null && (
+              <span className="block text-ink">
+                Last 4 · {Math.round(points.recent)} pts vs {Math.round(points.mean!)} event avg
+              </span>
+            )}
+            {sources.length > 0 && (
+              <span className="block">
+                ≈ estimates · {sources.join(", ")}
+                {sources.includes("fallback") && " (uncalibrated)"}
+              </span>
+            )}
             Scouted in {stats.played} {stats.played === 1 ? "match" : "matches"}
           </p>
         </>
       ) : (
-        <p className="mt-2 text-[14px] text-ink-3">{loading ? "" : "Not scouted here yet."}</p>
+        <p className="mt-2 text-[14px] text-ink-3">{loading || stats?.noShows.length ? "" : "Not scouted here yet."}</p>
       )}
 
+      {!!stats?.noShows.length && <p className="mt-1 text-sm">No-shows · {stats.noShows.length}</p>}
+      {latest && <p className="mt-2 text-sm wrap-anywhere">Latest observation · {latest}</p>}
       {(claims.length > 0 || texts.length > 0 || note) && (
-        <div className="mt-3 space-y-1.5 border-t border-line pt-3 text-[14px]">
+        <details className="mt-3 space-y-1.5 border-t border-line pt-3 text-[14px]">
+          <summary className="cursor-pointer font-semibold">Pit claims and notes</summary>
           {claims.map((c) => (
             <p key={c.claimId} className="text-ink-2">
               {c.sentence}
@@ -220,10 +249,15 @@ function BriefTeam({
               {note.body}
             </p>
           )}
-        </div>
+        </details>
       )}
-
-      <Link href={`/team?n=${team}`} className="mt-3 inline-flex h-11 items-center text-[14px] text-ink-2 underline-offset-4 hover:underline">
+      <Link className="mr-4 inline-flex min-h-11 items-center text-sm font-semibold" href={"/tools?view=paths&team=" + team}>
+        Auto paths
+      </Link>
+      <Link
+        href={`/team?n=${team}`}
+        className="mt-3 inline-flex h-11 items-center text-[14px] text-ink-2 underline-offset-4 hover:underline"
+      >
         Stats and clips
       </Link>
     </Card>

@@ -173,7 +173,7 @@ describe("matchSummary", () => {
   it("lists the headline metrics in words", () => {
     const tm = stats.matches.find((m) => m.matchKey === mk("qm3"))!;
     const parts = matchSummary(rebuilt, tm);
-    expect(parts.map((p) => p.text)).toEqual(["Auto fuel 0", "Teleop fuel 5", "No auto", "No end game", "Breakdowns", "Points 5"]);
+    expect(parts.map((p) => p.text)).toEqual(["Auto fuel 0", "Teleop fuel 5", "No confirmed auto score", "No end game", "Breakdowns", "Points 5"]);
     expect(parts.find((p) => p.text === "Breakdowns")!.bad).toBe(true);
   });
 });

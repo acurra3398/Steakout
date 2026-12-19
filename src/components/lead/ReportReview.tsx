@@ -22,12 +22,29 @@ import { useMember } from "@/lib/session";
 import { phaseOf, type EffectiveReport } from "@/lib/stats";
 import type { TbaMatch } from "@/lib/tba/types";
 import { cn } from "@/lib/utils";
-import { addCorrection, addMistakeNote, setNoteResolved, undoCorrection } from "./data";
-import { fmtValue, reviewReasons, type Reason } from "./review";
+import { addCorrection, setNoteResolved, undoCorrection, useMembers } from "./data";
+import { fmtValue, reviewKey, reviewReasons, type Reason } from "./review";
 import { useLooked, useReview } from "./ReviewSection";
 import { Card, CardTitle, Chip, Label, Problem, Stepper, TextButton, inputClass, selectClass } from "./ui";
 
 const EDITABLE: FormField[] = [...game.preMatch, ...game.postMatch].filter((f) => f.input.kind !== "position");
+EDITABLE.push({
+  id: "missed",
+  label: "Missed view",
+  input: { kind: "multi", options: ["auto", "teleop", "endgame"].map((value) => ({ value, label: value })) },
+});
+
+EDITABLE.push(
+  { id: "verifiedAutoClimb", label: "Auto climb from replay", input: { kind: "bool" } },
+  {
+    id: "verifiedTower",
+    label: "Endgame level from replay",
+    input: {
+      kind: "choice",
+      options: ["0", "1", "2", "3"].map((value) => ({ value, label: value === "0" ? "No climb" : "Level " + value })),
+    },
+  },
+);
 
 /** A form answer in words. */
 function answer(field: FormField, v: unknown): string {
@@ -65,7 +82,10 @@ function describe(c: Correction): string {
       return `Team changed to ${String(c.value)}`;
     case "field": {
       const v = c.value as { field: string; value: unknown };
-      const f = [...game.preMatch, ...game.postMatch].find((x) => x.id === v.field);
+      if (v.field === "replayOwner") return v.value ? "Replay assigned" : "Replay closed";
+      if (v.field === "autoPath") return "Replay path updated";
+      if (v.field.endsWith("Windows")) return "Alliance scoreboard timing updated";
+      const f = [...game.preMatch, ...EDITABLE].find((x) => x.id === v.field);
       return `${f?.label ?? v.field} changed to ${f ? answer(f, v.value) : String(v.value)}`;
     }
   }
@@ -74,6 +94,7 @@ function describe(c: Correction): string {
 /** One report: why it's here, its taps, and the head scout's fixes. */
 export function ReportReview({ reportId }: { reportId: string }) {
   const { member } = useMember();
+  const members = useMembers();
   const { eventKey, stats, records } = useReview();
   const bundle = useBundle(eventKey);
   const receipts = useReceipts();
@@ -106,7 +127,8 @@ export function ReportReview({ reportId }: { reportId: string }) {
   const twin = stats.teams.get(report.team)?.matches.find((m) => m.matchKey === report.matchKey);
   const others = twin?.reports.filter((r) => r.reportId !== report.id) ?? [];
   const off = twin && others.length ? game.metrics.filter((d) => twin.metrics[d.id]?.agree === false) : [];
-  const looksRight = looked.includes(report.id);
+  const key = reviewKey(report, reasons);
+  const looksRight = looked.includes(key);
 
   async function correct(kind: CorrectionKind, value: unknown, note: string | null, done: string) {
     if (!eventKey || !report) return;
@@ -138,7 +160,8 @@ export function ReportReview({ reportId }: { reportId: string }) {
           <span className="font-mono">{matchLabel(report.matchKey)}</span> · {report.team}
         </p>
         <p className="mt-1 text-[14px] text-ink-2">
-          {teamName(bundle, report.team)} · <span className={report.station.startsWith("red") ? "text-red-ink" : "text-blue-ink"}>{stationLabel(report.station)}</span>
+          {teamName(bundle, report.team)} ·{" "}
+          <span className={report.station.startsWith("red") ? "text-red-ink" : "text-blue-ink"}>{stationLabel(report.station)}</span>
         </p>
         <p className="tabular mt-1 text-[13px] text-ink-3">
           {report.scoutName} · sent {relTime(submitted, now)}
@@ -259,7 +282,7 @@ export function ReportReview({ reportId }: { reportId: string }) {
         <CardTitle>Answers</CardTitle>
         <NoteClips notes={noteMoments([report])} />
         <dl className="mt-2 space-y-2">
-          {[...game.preMatch, ...game.postMatch].map((f) => (
+          {[...game.preMatch, ...EDITABLE].map((f) => (
             <div key={f.id}>
               <dt className="text-[13px] text-ink-3">
                 {f.label}
@@ -271,13 +294,33 @@ export function ReportReview({ reportId }: { reportId: string }) {
         </dl>
       </Card>
 
+      <Card>
+        <Label htmlFor="replay-owner">Replay follow-up</Label>
+        <select
+          id="replay-owner"
+          className={selectClass}
+          value={String(report.fields.replayOwner ?? "")}
+          onChange={(e) => void correct("field", { field: "replayOwner", value: e.target.value || null }, null, "Replay assignment saved")}
+        >
+          <option value="">Unassigned or complete</option>
+          {members
+            ?.filter((m) => !m.removedAt)
+            .map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+        </select>
+        <p className="mt-2 text-sm text-ink-2">Appears in My reports. Clear the assignment after reviewing the scout’s request.</p>
+      </Card>
       <Fixes report={report} own={own} match={match} onCorrect={correct} onUndo={undo} />
 
-      <MistakeNotes report={report} notes={notes} eventKey={eventKey} />
+      {notes.length > 0 && <MistakeNotes notes={notes} />}
 
       <div className="flex flex-wrap gap-2">
         <TextButton
-          onClick={() => setLooked(looksRight ? looked.filter((x) => x !== report.id) : [...looked, report.id].slice(-500))}
+          disabled={!!report.fields.replayOwner || notes.some((n) => !n.resolvedAt)}
+          onClick={() => setLooked(looksRight ? looked.filter((x) => x !== key) : [...looked, key].slice(-500))}
         >
           {looksRight ? "Put it back on the list" : "Looks right, take it off the list"}
         </TextButton>
@@ -379,8 +422,20 @@ function Fixes({
       {fix === "discard" && (
         <div className="mt-4 space-y-3">
           <p className="text-[14px] text-ink-2">It stops counting toward stats. You can undo it.</p>
-          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why, like 'scouted the wrong robot'" aria-label="Why" className={inputClass} />
-          <Button size="lg" variant="destructive" className="w-full" disabled={busy} onClick={() => void run("discard", null, note.trim() || null, "Thrown out")}>
+          <input
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Why, like 'scouted the wrong robot'"
+            aria-label="Why"
+            className={inputClass}
+          />
+          <Button
+            size="lg"
+            variant="destructive"
+            className="w-full"
+            disabled={busy}
+            onClick={() => void run("discard", null, note.trim() || null, "Thrown out")}
+          >
             Throw out this report
           </Button>
         </div>
@@ -390,7 +445,12 @@ function Fixes({
         <div className="mt-4 space-y-3">
           <p className="text-[14px] text-ink-2">It still counts, but its numbers show some doubt.</p>
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Say why" aria-label="Why" className={inputClass} />
-          <Button size="lg" className="w-full" disabled={busy || !note.trim()} onClick={() => void run("flag", null, note.trim(), "Flagged")}>
+          <Button
+            size="lg"
+            className="w-full"
+            disabled={busy || !note.trim()}
+            onClick={() => void run("flag", null, note.trim(), "Flagged")}
+          >
             Flag it
           </Button>
         </div>
@@ -399,7 +459,7 @@ function Fixes({
       {fix === "shift" && (
         <div className="mt-4 space-y-3">
           <p className="text-[14px] text-ink-2">
-            Moves every tap. Use it when the scout started the timer late (move earlier) or early (move later), so clips line up.
+            Moves every tap. Use it when the scout started the timer late (move later) or early (move earlier), so clips line up.
           </p>
           <Stepper label="Shift" value={shift} onChange={setShift} min={-300} max={300} step={5} format={shiftText} />
           <div className="flex flex-wrap gap-2">
@@ -445,7 +505,9 @@ function Fixes({
             className={cn(inputClass, "font-mono")}
           />
           {match && team && stationOf(match, teamNum) == null && (
-            <Problem>{team} isn&rsquo;t in {matchLabel(report.matchKey)} on TBA&rsquo;s schedule. Double-check the number.</Problem>
+            <Problem>
+              {team} isn&rsquo;t in {matchLabel(report.matchKey)} on TBA&rsquo;s schedule. Double-check the number.
+            </Problem>
           )}
           <Button
             size="lg"
@@ -493,41 +555,16 @@ function Fixes({
   );
 }
 
-function MistakeNotes({ report, notes, eventKey }: { report: EffectiveReport; notes: Note[]; eventKey: string }) {
-  const { member } = useMember();
+function MistakeNotes({ notes }: { notes: Note[] }) {
   const now = useNow();
-  const [body, setBody] = useState("");
-  const [busy, setBusy] = useState(false);
   const sorted = [...notes].sort((a, b) => Number(Boolean(a.resolvedAt)) - Number(Boolean(b.resolvedAt)) || b.createdAt - a.createdAt);
-
-  async function send() {
-    if (!body.trim()) return;
-    setBusy(true);
-    try {
-      await addMistakeNote({
-        eventKey,
-        team: report.team,
-        matchKey: report.matchKey,
-        reportId: report.id,
-        body: body.trim(),
-        authorId: member.id,
-        authorName: member.name,
-      });
-      setBody("");
-      toast.success(`Note saved for ${report.scoutName.split(" ")[0]}`);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   const resolve = (n: Note, done: boolean) => setNoteResolved(n, done);
 
   return (
     <Card>
-      <CardTitle>Mistakes</CardTitle>
-      <p className="mt-1 text-[14px] text-ink-2">
-        Notes between {report.scoutName.split(" ")[0]} and the head scouts about this report. Mark one dealt with when it&rsquo;s fixed.
-      </p>
+      <CardTitle>Correction requests</CardTitle>
+      <p className="mt-1 text-sm text-ink-2">Review the replay, apply any fixes above, then mark the request resolved.</p>
       {sorted.length > 0 && (
         <ul className="mt-3 space-y-3">
           {sorted.map((n) => (
@@ -546,26 +583,6 @@ function MistakeNotes({ report, notes, eventKey }: { report: EffectiveReport; no
           ))}
         </ul>
       )}
-      <form
-        className="mt-4 space-y-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send();
-        }}
-      >
-        <Label htmlFor="mistake-note">Feedback for {report.scoutName.split(" ")[0]}</Label>
-        <textarea
-          id="mistake-note"
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          rows={3}
-          placeholder="What went wrong and what to do next time"
-          className={cn(inputClass, "h-auto min-h-24 py-2.5")}
-        />
-        <Button type="submit" size="lg" variant="secondary" disabled={busy || !body.trim()}>
-          Save note
-        </Button>
-      </form>
     </Card>
   );
 }

@@ -1,9 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { STATIONS } from "@/game/types";
 import { scoringMetric, scoringTiers, type Tier } from "@/lib/stats/tiers";
-import { stationOf, teamName } from "@/lib/schedule";
+import { stationOf, teamNumber } from "@/lib/schedule";
 import type { EventBundle } from "@/lib/tba/types";
 import { useEventStats } from "@/lib/use-stats";
 import { cn } from "@/lib/utils";
@@ -16,64 +14,54 @@ const TIER_STYLE: Record<Tier, string> = {
 
 const ordinal = ["top scorer", "middle scorer", "lowest scorer"];
 
-/**
- * After a match: the robot you watched next to its two alliance partners. Average points from
- * our scouting (or EPA when we haven't scouted a partner), this match where anyone scouted it,
- * and the plain-words tier. Answers "is this team carrying its alliance or riding along?"
- */
+export function allianceTeams(bundle: EventBundle, matchKey: string, team: number) {
+  const match = bundle.matches.find((m) => m.key === matchKey);
+  const station = match && stationOf(match, team);
+  if (!match || !station) return [];
+  const keys = match.alliances[station.startsWith("red") ? "red" : "blue"].team_keys;
+  return keys.slice(0, 3).map(teamNumber).filter(Number.isFinite);
+}
+
+/** The choice belongs to the draft. Show prior stats only after the scout answers. */
 export function PartnerCompare({
-  matchKey,
   team,
   bundle,
+  trio,
   top,
   onPick,
 }: {
-  matchKey: string;
   team: number;
   bundle: EventBundle;
-  /** The scout's answer to "which robot did the most?": a team, 0 for not sure, undefined before they answer. */
-  top: number | undefined;
+  trio: number[];
+  top?: number;
   onPick: (team: number) => void;
 }) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="font-bold">Which robot did the most for its alliance?</legend>
+      <p className="mb-2 text-sm text-ink-2">Choose one. If you missed a partner, use Not sure.</p>
+      <div className="grid grid-cols-4 gap-1.5">
+        {[...trio, 0].map((t) => (
+          <button
+            key={t}
+            type="button"
+            aria-pressed={top === t}
+            onClick={() => onPick(t)}
+            className="flex min-h-12 flex-col items-center justify-center rounded-xl border border-line-strong bg-card text-[15px] font-bold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+          >
+            {t || "Not sure"}
+            {t === team && <span className="text-[11px] font-normal">Your robot</span>}
+          </button>
+        ))}
+      </div>
+      {top !== undefined && <Comparison trio={trio} team={team} bundle={bundle} />}
+    </fieldset>
+  );
+}
+
+function Comparison({ trio, team, bundle }: { trio: number[]; team: number; bundle: EventBundle }) {
   const stats = useEventStats();
-  const match = bundle.matches.find((m) => m.key === matchKey);
-  const station = match ? stationOf(match, team) : null;
-  if (!stats || !match || !station) return null;
-
-  const color = station.startsWith("red") ? "red" : "blue";
-  const trio = STATIONS.filter((s) => s.startsWith(color))
-    .map((s) => match.alliances[color].team_keys[Number(s.slice(-1)) - 1])
-    .filter(Boolean)
-    .map((k) => Number(k.replace(/^frc/, "").replace(/[A-Z]$/, "")));
-  if (trio.length < 2) return null;
-
-  // Ask first, so the scout gives their own read before seeing the numbers.
-  if (top === undefined) {
-    return (
-      <section className="rounded-[var(--radius-card)] border border-brand-line bg-card p-4 shadow-[var(--shadow-soft)]" aria-label="Which robot did the most">
-        <h2 className="text-[18px] leading-6 font-bold">Which robot did the most for its alliance?</h2>
-        <p className="mt-1 text-[14px] text-ink-2">Your gut call. It helps strategy tell who carries and who rides along.</p>
-        <div className="mt-3 grid gap-2">
-          {trio.map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => onPick(t)}
-              className="flex min-h-14 items-center gap-3 rounded-[14px] border border-line bg-raised px-4 text-left transition-[background-color,transform] hover:bg-sunken active:scale-[0.98]"
-            >
-              <span className="figure text-[20px]">{t}</span>
-              <span className="min-w-0 flex-1 truncate text-[15px] text-ink-2">{teamName(bundle, t)}</span>
-              {t === team && <span className="shrink-0 text-[12px] font-semibold text-brand-ink">You watched</span>}
-            </button>
-          ))}
-        </div>
-        <button type="button" onClick={() => onPick(0)} className="mt-3 min-h-11 w-full text-center text-[14px] text-ink-3 underline underline-offset-4">
-          Not sure
-        </button>
-      </section>
-    );
-  }
-
+  if (!stats) return null;
   // How often scouts named each team the top robot on its alliance, across the event.
   const votes = new Map<number, number>();
   for (const r of stats.reports) {
@@ -87,14 +75,12 @@ export function PartnerCompare({
     const s = stats.teams.get(t);
     const m = metric ? s?.metrics[metric] : undefined;
     const avg = m?.summary === "average" ? m.mean : null;
-    const here = metric ? s?.matches.find((x) => x.matchKey === matchKey)?.metrics[metric]?.value : null;
     return {
       team: t,
       avg,
-      n: s?.played ?? 0,
-      thisMatch: typeof here === "number" ? here : null,
+      n: m?.n ?? 0,
       epa: bundle.epa[t]?.total ?? null,
-      tier: tiers.get(t) ?? null,
+      tier: (m?.n ?? 0) >= 3 ? (tiers.get(t) ?? null) : null,
     };
   });
   // Rank on our scouting when every robot has some, else EPA so a new partner still compares.
@@ -102,59 +88,38 @@ export function PartnerCompare({
   const key = (r: (typeof rows)[number]) => (useAvg ? r.avg : r.epa) ?? -Infinity;
   const ranked = [...rows].sort((a, b) => key(b) - key(a));
   const place = ranked.findIndex((r) => r.team === team);
-  const known = rows.some((r) => key(r) !== -Infinity);
+  const known =
+    (!useAvg || rows.every((r) => r.n >= 3)) &&
+    rows.length === 3 &&
+    rows.every((r) => Number.isFinite(key(r))) &&
+    new Set(rows.map((r) => Math.round(key(r)))).size === 3;
   const fmt = (v: number | null) => (v === null ? "—" : String(Math.round(v)));
 
   return (
-    <section className="rounded-[var(--radius-card)] border border-line bg-card p-4 shadow-[var(--shadow-soft)]" aria-label="Compared with its partners">
-      <h2 className="text-[18px] leading-6 font-bold">{team} next to its partners</h2>
+    <section aria-label="Compared with its partners" className="mt-2 rounded-xl border border-line bg-card px-3 py-2 text-sm">
+      <h3 className="font-semibold">Alliance before this report</h3>
       {known && (
-        <p className="mt-1 text-[14px] text-ink-2">
-          {team} is the {ordinal[Math.min(place, 2)]} on this alliance{useAvg ? ", from our scouting" : ", by EPA"}.
+        <p className="text-xs text-ink-2">
+          {team} ranks as {ordinal[place]} by {useAvg ? "average points" : "EPA"}.
         </p>
       )}
-      <div className="mt-3 overflow-hidden rounded-[12px] border border-line">
-        <table className="tabular w-full text-[15px]">
-          <thead className="bg-raised text-left text-[12px] font-semibold whitespace-nowrap text-ink-2">
-            <tr>
-              <th className="px-3 py-2 font-semibold">Team</th>
-              <th className="px-2 py-2 text-right font-semibold">This match</th>
-              <th className="px-2 py-2 text-right font-semibold">Avg pts</th>
-              <th className="px-3 py-2 text-right font-semibold">EPA</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ranked.map((r) => (
-              <tr key={r.team} className={cn("border-t border-line", r.team === team && "bg-brand-soft")}>
-                <td className="px-3 py-2.5">
-                  <Link href={`/team?n=${r.team}`} className="font-bold underline-offset-4 hover:underline">
-                    {r.team}
-                  </Link>
-                  {(votes.get(r.team) ?? 0) > 0 && (
-                    <span className="ml-1.5 text-[12px] font-semibold whitespace-nowrap text-gold-ink" title="Times scouts named it the top robot">
-                      ★ {votes.get(r.team)}
-                    </span>
-                  )}
-                  {r.tier && (
-                    <span className={cn("ml-2 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap", TIER_STYLE[r.tier])}>
-                      Scores {r.tier}
-                    </span>
-                  )}
-                </td>
-                <td className="px-2 py-2.5 text-right">{fmt(r.thisMatch)}</td>
-                <td className="px-2 py-2.5 text-right">
-                  {fmt(r.avg)}
-                  {r.avg !== null && <span className="ml-1 text-[12px] text-ink-3">({r.n})</span>}
-                </td>
-                <td className="px-3 py-2.5 text-right text-ink-2">{r.epa === null ? "—" : r.epa.toFixed(0)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="mt-2 text-[12px] text-ink-3">
-        Points are estimated from shooting time and the official score. Brackets: matches scouted. ★: times scouts named it the top robot.
-      </p>
+      <ul className="tabular mt-1 divide-y divide-line">
+        {ranked.map((r) => (
+          <li key={r.team} className="flex flex-wrap items-center gap-x-3 py-1">
+            <strong className={cn(team === r.team && "text-area-ink")}>{r.team}</strong>
+            {r.tier && <span className={cn("rounded px-1 text-xs", TIER_STYLE[r.tier])}>Scores {r.tier}</span>}
+            {votes.has(r.team) && (
+              <span className="text-xs" title="Alliance votes">
+                ★ {votes.get(r.team)}
+              </span>
+            )}
+            <span className="ml-auto">
+              Avg {fmt(r.avg)} ({r.n}) · EPA {fmt(r.epa)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-ink-2">Avg includes estimates · (matches) · ★ votes</p>
     </section>
   );
 }

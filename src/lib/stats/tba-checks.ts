@@ -165,6 +165,9 @@ export function tbaChecks(game: GameConfig, teams: Map<number, TeamStats>, match
           const reports: ReportCheck[] = [];
           for (const sv of mm.byReport) {
             if (sv.value === null) continue;
+            // A reviewed outcome no longer measures the original scout's agreement.
+            const changed = tm.reports.find(r => r.reportId === sv.reportId)?.report.fieldsChanged;
+            if (changed?.includes(check.metric === "autoClimb" ? "verifiedAutoClimb" : "verifiedTower")) continue;
             const agree = sameValue(official, sv.value);
             reports.push({ reportId: sv.reportId, scoutId: sv.scoutId, scoutName: sv.scoutName, scouted: sv.value, agree });
             const acc = scout(sv.scoutId, sv.scoutName);
@@ -197,7 +200,7 @@ export function tbaChecks(game: GameConfig, teams: Map<number, TeamStats>, match
         const raw = check.official(bd);
         if (typeof raw !== "number" || !Number.isFinite(raw)) continue;
         // Fuel worked out from this same official count can't be checked against it.
-        if (trio.some(({ tm }) => tm!.metrics[check.metric]?.estimated)) continue;
+        if (trio.some(({ tm }) => tm!.metrics[check.metric]?.estimated || (!tm!.noShow && tm!.metrics[check.metric]?.value == null))) continue;
         const parts = trio.map(({ team, tm }) => {
           const mm = tm!.metrics[check.metric];
           const v: Value = mm?.value ?? null;

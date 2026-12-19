@@ -5,7 +5,7 @@ import type { TeamStats } from "./team";
 export type TrustLevel = "green" | "yellow" | "red";
 
 export interface TrustPart {
-  kind: "sample" | "scouts" | "tba" | "alliance" | "flags";
+  kind: "sample" | "scouts" | "tba" | "alliance" | "estimate" | "flags";
   level: TrustLevel;
   reason: string;
 }
@@ -61,6 +61,9 @@ export function metricTrust(stats: TeamStats, game: GameConfig, tba?: TeamTbaChe
     const s = stats.metrics[def.id];
     const parts: TrustPart[] = [samplePart(s?.n ?? 0)];
 
+    if (s?.matches?.some(m => m.sources?.includes("fallback"))) {
+      parts.push({ kind: "estimate", level: "yellow", reason: "Includes uncalibrated shooting estimates" });
+    }
     const ag = s?.agreement;
     if (ag && ag.compared > 0) {
       parts.push({ kind: "scouts", level: rateLevel(ag.agreed, ag.compared), reason: `Scouts agreed ${ag.agreed} of ${ag.compared} times` });

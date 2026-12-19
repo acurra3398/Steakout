@@ -3,7 +3,7 @@ import { rebuilt } from "@/game/rebuilt";
 import type { Note, Tap } from "@/lib/model";
 import { eventStats } from "@/lib/stats";
 import { correction, report, s, tbaMatch } from "@/lib/stats/test-helpers";
-import { fmtValue, reviewItems } from "./review";
+import { fmtValue, reviewed, reviewKey, reviewItems } from "./review";
 
 const teleFuel = (n: number): Tap[] => Array.from({ length: n }, (_, i) => ({ t: s(40) + i, c: "F1" }));
 const lvl = (n: 1 | 2 | 3): Tap => ({ t: s(150), c: `E${n}` });
@@ -61,6 +61,15 @@ describe("reviewItems", () => {
     expect(of(twinA.id)!.reasons[0].text).toMatch(/^Scouts disagree on .*Teleop fuel/);
     expect(of(twinB.id)!.reasons[0].kind).toBe("disagree");
     expect(of(noted.id)!.reasons[0]).toEqual({ kind: "mistake", text: "Ana: Wrong robot, sorry" });
+  });
+
+  it("keeps open requests visible and reopens changed findings after sign-off", () => {
+    const item = of(corrected.id)!;
+    const mismatch = of(tbaOff.id)!;
+    const seen = new Set([reviewKey(item.report,item.reasons),reviewKey(mismatch.report,mismatch.reasons)]);
+    expect(reviewed(item,seen)).toBe(false);
+    expect(reviewed(mismatch,seen)).toBe(true);
+    expect(reviewed({...mismatch,reasons:[{kind:"replay",text:"New finding"}]},seen)).toBe(false);
   });
 
   it("leaves out reports with nothing wrong and resolved notes", () => {

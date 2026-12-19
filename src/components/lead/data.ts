@@ -153,7 +153,7 @@ export async function undoCorrection(c: Correction) {
   await save("corrections", { ...withoutDirty(c), deletedAt: Date.now() });
 }
 
-/** Head-scout feedback on one report, for the scout who sent it. */
+/** A correction request linked to the original report. */
 export async function addMistakeNote(n: Pick<Note, "eventKey" | "team" | "matchKey" | "reportId" | "body" | "authorId" | "authorName">) {
   const now = Date.now();
   await save("notes", { ...n, id: newId(), kind: "mistake", resolvedAt: null, createdAt: now, deletedAt: null } satisfies Omit<Note, "updatedAt">);

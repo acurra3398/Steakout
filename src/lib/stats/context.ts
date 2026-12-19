@@ -1,4 +1,5 @@
 import type { ActionDef, GameConfig, MetricContext, MetricResult, TapRef } from "@/game/types";
+import type { EstimateRate } from "./estimates";
 import type { Report } from "@/lib/model";
 
 /** Per-game lookups, built once per config object. */
@@ -54,7 +55,7 @@ export const heldSeconds = (d: number | undefined) => Math.max(1, (d ?? 0) / 10)
  *   are dropped. Phase filters apply to the tap's own time.
  * - `noShow` is passed through; `computeMetrics` turns every value into null.
  */
-export function buildContext(report: Report, game: GameConfig, rates?: Record<string, number>): MetricContext {
+export function buildContext(report: Report, game: GameConfig, rates?: Record<string, EstimateRate | number>): MetricContext {
   const { actions } = gameIndex(game);
   const reportId = report.id;
 
@@ -105,8 +106,9 @@ export function buildContext(report: Report, game: GameConfig, rates?: Record<st
       if (!def) return { value: 0, evidence: [] };
       const taps = this.count(def.counter, def.phases);
       const n = taps.value as number;
-      const rate = rates?.[id] ?? def.fallbackRate;
-      return { value: n * rate, evidence: taps.evidence, ...(n > 0 ? { estimated: true } : {}) };
+      const rate = rates?.[id];
+      const info: EstimateRate = typeof rate === "object" ? rate : { rate: rate ?? def.fallbackRate, source: "fallback" };
+      return { value: n * info.rate, evidence: taps.evidence, ...(n > 0 ? { estimated: true, sources: [info.source], officialZero: info.officialZero } : {}) };
     },
     find(codes, phases) {
       const set = new Set(codes);
@@ -139,6 +141,18 @@ export function tidyEvidence(evidence: TapRef[]): TapRef[] {
   return out.sort((a, b) => a.t - b.t || (a.reportId < b.reportId ? -1 : a.reportId > b.reportId ? 1 : a.tap - b.tap));
 }
 
+// Teleop fuel and play include the endgame. Tower outcomes depend on endgame alone.
+export function missedMetric(report: Report, metric: string) {
+  const missed = report.fields.missed;
+  if (!Array.isArray(missed) || !missed.length) return false;
+  if ((metric === "climbLevel" || metric === "endgame") && typeof report.fields.verifiedTower === "string" && /^[0-3]$/.test(report.fields.verifiedTower)) return false;
+  if (metric === "autoClimb" && typeof report.fields.verifiedAutoClimb === "boolean") return false;
+  if (metric.startsWith("auto")) return missed.includes("auto");
+  if (metric === "endgame" || metric === "climbLevel") return missed.includes("endgame");
+  if (["teleopFuel", "passes", "defense"].includes(metric)) return missed.includes("teleop") || missed.includes("endgame");
+  return true;
+}
+
 /**
  * Every metric in the game for one report. No-show reports get null for every
  * metric with no evidence. A metric that throws or returns something that isn't
@@ -148,13 +162,13 @@ export function tidyEvidence(evidence: TapRef[]): TapRef[] {
 export function computeMetrics(report: Report, game: GameConfig, ctx: MetricContext = buildContext(report, game)): Record<string, MetricResult> {
   const out: Record<string, MetricResult> = {};
   for (const m of game.metrics) {
-    if (report.noShow) {
+    if (report.noShow || missedMetric(report, m.id)) {
       out[m.id] = { value: null, evidence: [] };
       continue;
     }
     try {
       const r = m.compute(ctx);
-      out[m.id] = { value: cleanValue(r?.value), evidence: tidyEvidence(r?.evidence ?? []), ...(r?.estimated ? { estimated: true } : {}) };
+      out[m.id] = { value: cleanValue(r?.value), evidence: tidyEvidence(r?.evidence ?? []), ...(r?.estimated ? { estimated: true, sources: r.sources } : {}) };
     } catch {
       out[m.id] = { value: null, evidence: [] };
     }

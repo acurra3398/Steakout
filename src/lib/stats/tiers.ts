@@ -25,6 +25,7 @@ export function scoringTiers(teams: Map<number, TeamStats>, metric: string | nul
   rows.sort((a, b) => a.mean - b.mean);
   const lo = rows[Math.floor(rows.length / 3)].mean;
   const hi = rows[Math.floor((rows.length * 2) / 3)].mean;
+  if (hi === lo) return out;
   for (const r of rows) out.set(r.team, r.mean >= hi ? "a lot" : r.mean >= lo ? "some" : "a little");
   return out;
 }

@@ -2,6 +2,8 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
+import { game } from "@/game";
+import { compatibleReport, outstanding } from "@/lib/schedule";
 import { useNow } from "@/lib/hooks";
 import { useNexus } from "./client";
 import { nextUp, type NextUp, type PlanAssignment } from "./plan";
@@ -35,12 +37,10 @@ export function useNextUp(memberId: string): NextUpBanner | null {
       db.reports
         .where("eventKey")
         .equals(tbaKey)
-        .filter((r) => r.scoutId === memberId && r.submittedAt != null)
+        .filter((r) => r.scoutId === memberId && r.submittedAt != null && compatibleReport(r,tbaKey,game))
         .toArray(),
     ]);
-    const done = new Set(reports.map((r) => `${r.matchKey}:${r.station}`));
-    return assignments
-      .filter((a) => !done.has(`${a.matchKey}:${a.station}`))
+    return outstanding(assignments, reports)
       .map((a) => ({ matchKey: a.matchKey, station: a.station, scoutId: a.scoutId }));
   }, [tbaKey, memberId]);
 

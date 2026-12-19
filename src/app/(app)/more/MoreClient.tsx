@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { CircleHelp, ClipboardList, QrCode, ScanSearch, Trophy, Wrench, type LucideIcon } from "lucide-react";
+import { Route, GraduationCap, ListChecks, ChartNoAxesCombined, CircleHelp, ClipboardList, QrCode, ScanSearch, Trophy, Wrench, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { QrShow } from "@/components/qr/QrShow";
@@ -37,7 +37,7 @@ export function MoreClient() {
   const sync = useSync();
   const now = useNow();
   const [redLeft, setRedLeft] = usePref("redLeft", true);
-  const [codes, setCodes] = useState<string[] | null>(null);
+  const [showCodes, setShowCodes] = useState(false);
   const [persisted, setPersisted] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -78,26 +78,33 @@ export function MoreClient() {
           <Row href="/help" icon={CircleHelp} label="Help" area="more" />
         </nav>
 
+        <nav aria-label="Scouting tools" className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-card">
+          <Row href="/tools?view=reports" icon={ListChecks} label="My reports" area="scout" />
+          <Row href="/tools?view=training" icon={GraduationCap} label="Scout training" area="scout" />
+          <Row href="/tools?view=paths" icon={Route} label="Autonomous paths" area="prescout" />
+          {isLead && <Row href="/tools?view=validation" icon={ChartNoAxesCombined} label="Fuel validation" area="lead" />}
+        </nav>
+
         <section id="codes" className="rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-soft)] p-5">
           <h2 className="text-[18px] leading-6 font-bold">Waiting to send</h2>
           <p className="mt-1 text-[14px] text-ink-2">
-            {unsent?.length
+            {!unsent ? "Checking this device…" : unsent.length
               ? `${unsent.length} ${unsent.length === 1 ? "thing" : "things"} from this device haven't reached the team.`
-              : "Everything from this device has reached the team."}
+              : "No reports, pit forms or notes waiting on this device."}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => void syncNow()}>
               Sync now
             </Button>
             {!!unsent?.length && (
-              <Button variant="secondary" onClick={() => setCodes(encodeRecords(unsent as never))}>
+              <Button variant="secondary" onClick={() => setShowCodes(!showCodes)}>
                 Show as QR code
               </Button>
             )}
           </div>
-          {codes && (
+          {showCodes && !!unsent?.length && (
             <div className="mt-5">
-              <QrShow parts={codes} />
+              <QrShow key={unsent.map(i => i.record.id + "-" + i.record.updatedAt).join("|")} parts={encodeRecords(unsent)} />
             </div>
           )}
           <p className="tabular mt-4 text-[13px] text-ink-3">

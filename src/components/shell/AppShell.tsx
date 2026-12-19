@@ -60,7 +60,7 @@ const NAV: NavItem[] = [
 /** Which area a path belongs to. Team pages and compare are part of Teams. */
 export function areaOf(pathname: string): Area {
   if (pathname === "/team" || pathname === "/compare") return "teams";
-  if (pathname === "/more") return "more";
+  if (pathname === "/more" || pathname === "/tools") return "more";
   const item = NAV.find((n) => n.href !== "/" && isActive(pathname, n.href));
   return item?.area ?? "home";
 }
@@ -135,7 +135,7 @@ function Sidebar({ isLead }: { isLead: boolean }) {
             active={isActive(pathname, n.href) || (n.href === "/teams" && current === "teams")}
           />
         ))}
-        <SidebarLink href="/more" label="Settings" icon={Ellipsis} area="more" active={isActive(pathname, "/more")} />
+        <SidebarLink href="/more" label="More" icon={Ellipsis} area="more" active={isActive(pathname, "/more")} />
       </nav>
       <div className="mt-auto px-1">
         <SyncStatus />
@@ -219,7 +219,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Sidebar isLead={me.isLead} />
         <div className="min-w-0 flex-1 pb-[calc(64px+env(safe-area-inset-bottom))] lg:pb-0">
           {children}
-          <NexusBanner />
+          {area !== "scout" && area !== "home" && area !== "more" && <NexusBanner />}
         </div>
         <TabBar />
       </div>
@@ -241,7 +241,7 @@ const AREA_ICON: Record<Area, LucideIcon> = {
 };
 
 /** A page: a tinted header in the area's color, title row with optional actions, the event line on phones, then content. */
-const MORE_PAGES = ["/pit", "/prescout", "/scouts", "/lead", "/scan", "/help"];
+const MORE_PAGES = ["/tools", "/pit", "/prescout", "/scouts", "/lead", "/scan", "/help"];
 
 export function Screen({
   title,

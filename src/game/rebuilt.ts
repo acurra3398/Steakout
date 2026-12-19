@@ -53,6 +53,8 @@ const neutral: FieldElement = {
 
 /** Endgame tower level from this report's taps: the highest level reached, 0 for a failed attempt. */
 function climbLevel(ctx: MetricContext): MetricResult {
+  const verified = ctx.fields.verifiedTower;
+  if (typeof verified === "string" && /^[0-3]$/.test(verified)) return {value:Number(verified),evidence:[]};
   const reached = ctx.find(["E1", "E2", "E3"], TELEOP);
   const failed = ctx.find(["EF"], TELEOP);
   if (reached.length) {
@@ -68,9 +70,9 @@ function fuel(c: MetricContext, phases: string[], estimate: string): MetricResul
   const counted = c.count("fuel", phases);
   const est = c.estimate(estimate);
   return {
-    value: Math.round(((counted.value as number) + (est.value as number)) * 10) / 10,
+    value: (counted.value as number) + (est.value as number),
     evidence: [...counted.evidence, ...est.evidence],
-    ...(est.estimated ? { estimated: true } : {}),
+    ...(est.estimated ? { estimated: true, sources: est.sources } : {}),
   };
 }
 
@@ -111,21 +113,21 @@ export const rebuilt: GameConfig = {
     { code: "SP", label: "Shooting spot", short: "Spot", kind: "event", group: "score", tone: "score", located: true, onField: true },
     { code: "PS", label: "Passed fuel", short: "Pass", kind: "count", counter: "pass", value: 1, phases: TELEOP, group: "play", tone: "neutral" },
     { code: "AC", label: "Level 1 in auto", short: "Auto L1", kind: "event", phases: AUTO, group: "tower", tone: "score" },
-    { code: "E1", label: "Level 1", short: "L1", kind: "event", phases: TELEOP, group: "tower", tone: "score" },
-    { code: "E2", label: "Level 2", short: "L2", kind: "event", phases: TELEOP, group: "tower", tone: "score" },
-    { code: "E3", label: "Level 3", short: "L3", kind: "event", phases: TELEOP, group: "tower", tone: "score" },
-    { code: "EF", label: "Climb failed", short: "No climb", kind: "event", group: "tower", tone: "miss" },
+    { code: "E1", label: "Level 1", short: "L1", kind: "event", phases: ["endgame"], group: "tower", tone: "score" },
+    { code: "E2", label: "Level 2", short: "L2", kind: "event", phases: ["endgame"], group: "tower", tone: "score" },
+    { code: "E3", label: "Level 3", short: "L3", kind: "event", phases: ["endgame"], group: "tower", tone: "score" },
+    { code: "EF", label: "Climb failed", short: "No climb", phases: ["auto", "endgame"], kind: "event", group: "tower", tone: "miss" },
     { code: "DF", label: "Defending", short: "Defense", kind: "toggle", phases: TELEOP, group: "play", tone: "neutral" },
+    { code: "ST", label: "Stopped", kind: "event", group: "problem", tone: "problem" },
     { code: "BD", label: "Disabled", kind: "event", group: "problem", tone: "problem" },
     { code: "TP", label: "Tipped", kind: "event", group: "problem", tone: "problem" },
     { code: "ES", label: "E-stopped", kind: "event", group: "problem", tone: "problem" },
     { code: "DD", label: "Dead on field", short: "Dead", kind: "event", group: "problem", tone: "problem" },
     { code: "RC", label: "Moving again", short: "Recovered", kind: "event", group: "problem", tone: "neutral" },
   ],
-  breakdownCodes: ["BD", "TP", "ES", "DD"],
+  breakdownCodes: ["ST", "BD", "TP", "ES", "DD"],
   preMatch: [{ id: "startPos", label: "Starting spot", help: "Tap where the robot starts", input: { kind: "position" } }],
   postMatch: [
-    { id: "driving", label: "Driving", input: { kind: "scale", min: 1, max: 5, lowLabel: "Struggled", highLabel: "Smooth" } },
     { id: "notes", label: "Notes", help: "Anything the buttons missed", input: { kind: "text", long: true } },
   ],
   pit: [
@@ -200,12 +202,15 @@ export const rebuilt: GameConfig = {
     { id: "misses", label: "Missed volleys", summary: "average", higherIsBetter: false, compute: (c) => c.count("miss") },
     {
       id: "autoScored",
-      label: "Auto",
+      label: "Confirmed auto score",
       summary: "rate",
       headline: true,
       compute: (c) => {
-        const ev = [...c.find(["SV", "F1", "F5", "FT"], AUTO), ...c.find(["AC"], AUTO)];
-        return { value: ev.length > 0, evidence: ev };
+        const confirmed = c.find(c.fields.verifiedAutoClimb === false ? ["F1","F5","FT"] : ["F1", "F5", "FT", "AC"], AUTO);
+        if (c.fields.verifiedAutoClimb === true) return {value:true,evidence:confirmed};
+        if (confirmed.length) return { value: true, evidence: confirmed };
+        const attempt = c.estimate("autoFuel");
+        return { value: attempt.estimated && !attempt.officialZero ? null : false, evidence: attempt.evidence };
       },
     },
     {
@@ -213,6 +218,7 @@ export const rebuilt: GameConfig = {
       label: "Level 1 in auto",
       summary: "rate",
       compute: (c) => {
+        if (typeof c.fields.verifiedAutoClimb === "boolean") return {value:c.fields.verifiedAutoClimb,evidence:[]};
         const ev = c.find(["AC"], AUTO);
         return { value: ev.length > 0, evidence: ev };
       },
@@ -235,7 +241,7 @@ export const rebuilt: GameConfig = {
       higherIsBetter: false,
       headline: true,
       compute: (c) => {
-        const ev = c.find(["BD", "TP", "ES", "DD"]);
+        const ev = c.find(["ST", "BD", "TP", "ES", "DD"]);
         return { value: ev.length > 0, evidence: ev };
       },
     },
@@ -256,14 +262,14 @@ export const rebuilt: GameConfig = {
       compute: (c) => {
         const auto = fuel(c, AUTO, "autoFuel");
         const tele = fuel(c, TELEOP, "teleopFuel");
-        const autoClimb = c.find(["AC"], AUTO);
+        const autoClimb = c.fields.verifiedAutoClimb === false ? [] : c.find(["AC"], AUTO);
         const climb = climbLevel(c);
         const value =
-          (auto.value as number) + (tele.value as number) + (autoClimb.length ? 15 : 0) + 10 * (climb.value as number);
+          (auto.value as number) + (tele.value as number) + (autoClimb.length || c.fields.verifiedAutoClimb === true ? 15 : 0) + 10 * (climb.value as number);
         return {
-          value: Math.round(value * 10) / 10,
+          value,
           evidence: [...auto.evidence, ...autoClimb, ...tele.evidence, ...climb.evidence],
-          ...(auto.estimated || tele.estimated ? { estimated: true } : {}),
+          ...(auto.estimated || tele.estimated ? { estimated: true, sources: [...new Set([...(auto.sources ?? []), ...(tele.sources ?? [])])] } : {}),
         };
       },
     },

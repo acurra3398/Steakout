@@ -15,6 +15,7 @@ import { heldSeconds } from "@/lib/stats/context";
 import { locatedTaps } from "@/lib/stats/shots";
 import { cn } from "@/lib/utils";
 
+const liveActions = game.actions.filter((a) => !a.onField && !a.retired && !["BD", "TP", "ES", "DD"].includes(a.code));
 const KEYS = "1234567890qwertyuiopasdfghjkl".split("");
 
 /** Button colors by group, in the game's order: fuel gold, tower violet, play cyan. Problems are always red. */
@@ -93,6 +94,7 @@ export function LiveScout({
 
   const tenths = Math.max(0, Math.floor((now - report.startedAt) / 100));
   const seconds = tenths / 10;
+  const [showMap, setShowMap] = useState(false);
   // Shift controls. Back: count the next taps in the previous phase (a last-second score),
   // until 10 s after the last tap. Forward: jump the clock to the next phase (late Start,
   // or auto ended early), with a few seconds to undo.
@@ -108,15 +110,16 @@ export function LiveScout({
   const pause = !holding ? game.pauses?.find((p) => seconds >= p.start && seconds < p.end) : undefined;
 
   // A timed button (Shooting) held down right now.
-  const pressRef = useRef<{ a: ActionDef; t: number; at: number } | null>(null);
+  const pressRef = useRef<{ a: ActionDef; t: number; at: number; owner: string | number; limit: number } | null>(null);
   const [pressing, setPressing] = useState<{ code: string; at: number } | null>(null);
   const alliance = report.station.startsWith("red") ? "red" : "blue";
 
   const live = taps.filter((t) => !t.u);
-  const visible = game.actions.filter((a) => !a.onField && !a.retired && (!a.phases?.length || a.phases.includes(phase.id)));
+  const visible = liveActions.filter((a) => !a.phases?.length || a.phases.includes(phase.id));
   // The game's "shot from here" action: tapping the field records one, like the iPad app.
   const spotAction = game.actions.find((a) => a.onField && (!a.phases?.length || a.phases.includes(phase.id)));
-  const keyOf = useMemo(() => new Map(visible.map((a, i) => [a.code, KEYS[i]])), [visible]);
+  // Tower keys appear at endgame without changing play or problem shortcuts.
+  const keyOf = useMemo(() => new Map(liveActions.map((a, i) => [a.code, KEYS[i]])), []);
 
   const counters = useMemo(() => {
     const c: Record<string, number> = {};
@@ -148,10 +151,12 @@ export function LiveScout({
     const next = game.phases[phaseIdx + 1];
     if (!next) return;
     setJumped({ prev: report.startedAt, until: Date.now() + 6000 });
+    endHold();
     onRetime(Date.now() - next.start * 1000);
   }
   function undoJump() {
     if (!jumped) return;
+    endHold();
     onRetime(jumped.prev);
     setJumped(null);
   }
@@ -176,6 +181,7 @@ export function LiveScout({
   }
 
   function tap(a: ActionDef, spot?: FieldPoint) {
+    if (blocked(a)) return;
     const t: Tap = { t: matchTime(), c: a.code };
     if (spot) {
       t.x = spot.x;
@@ -188,9 +194,21 @@ export function LiveScout({
     setTimeout(() => setFlash((f) => (f === a.code ? null : f)), 160);
   }
 
-  function startHold(a: ActionDef) {
-    if (pressRef.current) return;
-    pressRef.current = { a, t: matchTime(), at: Date.now() };
+  function blocked(a: ActionDef) {
+    const elapsed = (Date.now() - report.startedAt) / 1000;
+    const current = holding ? phase : phaseAt(elapsed);
+    return (
+      elapsed >= game.matchLength ||
+      (!holding && game.pauses?.some((p) => elapsed >= p.start && elapsed < p.end)) ||
+      (a.phases?.length && !a.phases.includes(current.id))
+    );
+  }
+
+  function startHold(a: ActionDef, owner: string | number) {
+    if (pressRef.current || blocked(a)) return;
+    const t = matchTime();
+    const limit = holding ? phase.end : (game.pauses?.find((p) => p.start * 10 > t)?.start ?? game.matchLength);
+    pressRef.current = { a, t, at: Date.now(), owner, limit };
     setPressing({ code: a.code, at: Date.now() });
   }
 
@@ -199,7 +217,7 @@ export function LiveScout({
     if (!p) return;
     pressRef.current = null;
     setPressing(null);
-    const d = Math.min(3000, Math.max(1, Math.round((Date.now() - p.at) / 100)));
+    const d = Math.min(p.limit * 10 - p.t, Math.max(1, Math.round((Date.now() - p.at) / 100)));
     if (holding) setHold({ ...holding, until: Date.now() + 10_000 });
     tapsRef.current = [...tapsRef.current, { t: p.t, c: p.a.code, d }];
     onTaps(tapsRef.current);
@@ -222,10 +240,10 @@ export function LiveScout({
   // Laptop keyboard: each visible button gets a key; Backspace undoes.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (writing || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement)?.tagName === "INPUT") return;
+      if (confirmCancel || writing || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement)?.tagName === "INPUT") return;
       if (e.key.toLowerCase() === "n") {
         e.preventDefault();
-        if (!e.repeat) beginNote();
+        if (!over && !e.repeat) beginNote();
         return;
       }
       if (e.key === "Backspace" || e.key === "u") {
@@ -237,29 +255,35 @@ export function LiveScout({
       if (a) {
         e.preventDefault();
         if (pause || e.repeat) return;
-        if (a.timed) startHold(a);
+        if (a.timed) startHold(a, e.code || e.key);
         else tap(a);
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      const a = pressRef.current?.a;
-      if (a && keyOf.get(a.code) === e.key.toLowerCase()) endHold();
+      if (pressRef.current?.owner === (e.code || e.key)) endHold();
     };
-    // A press that ends anywhere (finger off the screen, app hidden) still ends the hold.
-    const release = () => {
-      if (pressRef.current) endHold();
+    const release = (e: PointerEvent) => {
+      if (pressRef.current?.owner === e.pointerId) endHold();
     };
+    const hide = () => {
+      if (document.hidden) endHold();
+    };
+    const held = pressRef.current;
+    const timeout = held && seconds >= held.limit ? window.setTimeout(endHold, 0) : undefined;
+    document.addEventListener("visibilitychange", hide);
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("pointerup", release);
     window.addEventListener("pointercancel", release);
-    window.addEventListener("blur", release);
+    window.addEventListener("blur", endHold);
     return () => {
+      clearTimeout(timeout);
+      document.removeEventListener("visibilitychange", hide);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("pointerup", release);
       window.removeEventListener("pointercancel", release);
-      window.removeEventListener("blur", release);
+      window.removeEventListener("blur", endHold);
     };
   });
 
@@ -275,7 +299,10 @@ export function LiveScout({
       <header className="flex items-center gap-3 px-4 pt-2 pb-2">
         <button
           type="button"
-          onClick={() => (live.length || notes.length ? setConfirmCancel(true) : onCancel())}
+          onClick={() => {
+            endHold();
+            setConfirmCancel(true);
+          }}
           aria-label="Cancel this match"
           className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-2 hover:bg-raised active:scale-[0.95]"
         >
@@ -298,7 +325,7 @@ export function LiveScout({
           </p>
         </div>
         <div className="text-right">
-          <p className={cn("figure text-[34px] leading-none", over && "text-ink-3")}>{clock(tenths)}</p>
+          <p className={cn("figure text-[34px] leading-none", over && "text-ink-3")}>{clock(Math.min(tenths, game.matchLength * 10))}</p>
           <div className="mt-1 flex items-center justify-end gap-1">
             {!over && phaseIdx > 0 && !holding && (
               <button
@@ -313,7 +340,13 @@ export function LiveScout({
             <p
               className={cn(
                 "px-1 text-[13px] font-semibold",
-                holding ? "rounded-full bg-gold-soft px-2.5 py-1 text-gold-ink" : over ? "text-ink-3" : alliance === "red" ? "text-red-ink" : "text-blue-ink",
+                holding
+                  ? "rounded-full bg-gold-soft px-2.5 py-1 text-gold-ink"
+                  : over
+                    ? "text-ink-3"
+                    : alliance === "red"
+                      ? "text-red-ink"
+                      : "text-blue-ink",
               )}
             >
               {over && !holding ? "Match over" : holding ? `Counting in ${phase.label}` : phase.label}
@@ -350,7 +383,10 @@ export function LiveScout({
       {writing && (
         <form
           className="mx-4 mt-3 rounded-[14px] border border-area-line bg-area-soft p-2"
-          onSubmit={(e) => { e.preventDefault(); saveNote(); }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveNote();
+          }}
         >
           <label htmlFor="live-note" className="mb-1 block px-1 text-[14px] font-semibold text-area-ink">
             Note at <span className="font-mono">{clock(writing.t)}</span>
@@ -365,10 +401,14 @@ export function LiveScout({
               maxLength={500}
               placeholder="What happened?"
               onChange={(e) => setWriting({ ...writing, body: e.target.value })}
-              onKeyDown={(e) => { if (e.key === "Escape") setWriting(null); }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setWriting(null);
+              }}
               className="h-11 min-w-0 flex-1 rounded-xl border border-line-strong bg-card px-3 text-[16px]"
             />
-            <Button type="submit" disabled={!writing.body.trim()} className="px-3">Save</Button>
+            <Button type="submit" disabled={!writing.body.trim()} className="px-3">
+              Save
+            </Button>
             <Button type="button" variant="ghost" size="icon" aria-label="Cancel note" onClick={() => setWriting(null)}>
               <X />
             </Button>
@@ -376,12 +416,27 @@ export function LiveScout({
         </form>
       )}
       {/* Keep the scoring controls available even with the keyboard open. */}
-      <div hidden={!!writing} className="relative mx-auto mt-3 w-[calc(100%-2rem)]" style={{ maxWidth: `${26 * game.field.length / game.field.width}dvh` }}>
+      {!writing && !over && (
+        <button
+          type="button"
+          aria-expanded={showMap}
+          onClick={() => setShowMap(!showMap)}
+          className="mx-4 mt-1 min-h-11 rounded-xl bg-raised text-sm font-semibold text-ink-2"
+        >
+          {showMap ? "Hide field" : "Mark shooting spot"}
+          {marks.length ? " · " + marks.length : ""}
+        </button>
+      )}
+      <div
+        hidden={!!writing || !showMap || over}
+        className="relative mx-auto mt-3 w-[calc(100%-2rem)]"
+        style={{ maxWidth: `${(26 * game.field.length) / game.field.width}dvh` }}
+      >
         <FieldMap
           alliance={alliance}
           redLeft={redLeft}
           marks={marks}
-          onTap={spotAction && !pause ? (p) => tap(spotAction, p) : undefined}
+          onTap={spotAction && !pause && !over ? (p) => tap(spotAction, p) : undefined}
           className="max-h-[26dvh] rounded-[12px]"
         />
         {spotAction && (
@@ -400,16 +455,16 @@ export function LiveScout({
       </div>
 
       {/* Buttons */}
-      <div className="mt-3 min-h-0 flex-1 overflow-y-auto px-4 pb-3">
+      <div className="mt-2 min-h-0 flex-1 overflow-y-auto px-4 pb-3">
         {pause && (
           <p className="mb-3 rounded-[12px] bg-raised px-3 py-2.5 text-center text-[15px] font-semibold text-ink-2" role="status">
             Field paused. {pause.label} in <span className="tabular">{Math.max(1, Math.ceil(pause.end - seconds))}</span>
           </p>
         )}
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-2 md:grid-cols-2">
           {groups.map((g) => (
             <section key={g.id}>
-              <div className="mb-2 flex items-center justify-between">
+              <div className="mb-1 flex items-center justify-between">
                 <h2 className={cn("flex items-center gap-2 font-sans text-[14px] font-bold", HUE[g.hue].ink)}>
                   <span aria-hidden className={cn("size-2.5 rounded-full", HUE[g.hue].dot)} />
                   {g.label}
@@ -418,50 +473,74 @@ export function LiveScout({
                   const names = [...new Set(g.actions.filter((a) => a.kind === "count").map((a) => a.counter!))];
                   return names.length ? (
                     <p className={cn("tabular rounded-full px-2.5 py-0.5 text-[13px] font-semibold", HUE[g.hue].soft, HUE[g.hue].ink)}>
-                      {names.map((n) => countLabel(counters[n] ?? 0, n, g.actions.some((a) => a.timed && a.counter === n))).join(" · ")}
+                      {names
+                        .map((n) =>
+                          countLabel(
+                            counters[n] ?? 0,
+                            n,
+                            g.actions.some((a) => a.timed && a.counter === n),
+                          ),
+                        )
+                        .join(" · ")}
                     </p>
                   ) : null;
                 })()}
               </div>
-              <div className={cn("grid gap-2", g.actions.length === 4 ? "grid-cols-4" : g.actions.length === 2 ? "grid-cols-2" : "grid-cols-3")}>
+              <div
+                className={cn(
+                  "grid gap-2",
+                  g.id === "problem"
+                    ? "grid-cols-3"
+                    : g.actions.length === 4
+                      ? "grid-cols-4"
+                      : g.actions.length === 2
+                        ? "grid-cols-2"
+                        : "grid-cols-3",
+                )}
+              >
                 {g.actions.map((a) => {
                   const on = a.kind === "toggle" && toggleOn(a.code);
                   return (
                     <button
                       key={a.code}
                       type="button"
-                      disabled={!!pause && pressing?.code !== a.code}
+                      disabled={!!pause || over}
                       onClick={a.timed ? undefined : () => tap(a)}
                       // Timed (Shooting): hold while it lasts. Capture the pointer so sliding a finger off still ends it.
                       onPointerDown={
                         a.timed
                           ? (e) => {
                               e.currentTarget.setPointerCapture(e.pointerId);
-                              startHold(a);
+                              startHold(a, e.pointerId);
                             }
                           : undefined
                       }
-                      onPointerUp={a.timed ? endHold : undefined}
-                      onPointerCancel={a.timed ? endHold : undefined}
                       onContextMenu={a.timed ? (e) => e.preventDefault() : undefined}
                       aria-label={a.timed ? `${a.label}: hold while the robot shoots` : undefined}
                       className={cn(
                         // A key with a lip: it sinks 2px and the lip flattens when pressed.
                         "relative flex items-center justify-center rounded-[14px] border px-2 text-center font-bold transition-[background-color,border-color,box-shadow,transform] duration-100 ease-[var(--ease-out)] active:translate-y-[2px] active:scale-[0.98] active:shadow-[var(--shadow-pressed)]",
                         // Two buttons in a group (Scored, Missed): make them extra big, they get tapped all match.
-                        g.actions.length <= 2 ? "min-h-20" : "min-h-16",
-                        a.tone === "problem" ? "text-[14px]" : g.actions.length <= 2 ? "text-[19px]" : "text-[17px]",
+                        g.id === "score" ? "min-h-[clamp(64px,11dvh,110px)]" : "min-h-[clamp(44px,7dvh,72px)]",
+                        g.id === "problem" ? "text-[14px]" : g.actions.length <= 2 ? "text-[19px]" : "text-[17px]",
                         g.actions.length === 4 && "px-0.5 text-[14px] min-[390px]:text-[15px] sm:text-[17px]",
                         a.tone === "score" && cn("border-transparent shadow-[var(--shadow-press)]", HUE[g.hue].fill),
-                        a.tone === "miss" && "border-bad/30 bg-card text-bad-ink shadow-[inset_0_-2px_0_rgb(220_38_38/0.18),0_1px_2px_rgb(20_23_38/0.08)]",
+                        a.tone === "miss" &&
+                          "border-bad/30 bg-card text-bad-ink shadow-[inset_0_-2px_0_rgb(220_38_38/0.18),0_1px_2px_rgb(20_23_38/0.08)]",
                         a.tone === "neutral" &&
-                          cn("shadow-[inset_0_-2px_0_rgb(20_23_38/0.08)]", HUE[g.hue === "bad" ? "good" : g.hue].soft, HUE[g.hue === "bad" ? "good" : g.hue].ink, HUE[g.hue === "bad" ? "good" : g.hue].line),
+                          cn(
+                            "shadow-[inset_0_-2px_0_rgb(20_23_38/0.08)]",
+                            HUE[g.hue === "bad" ? "good" : g.hue].soft,
+                            HUE[g.hue === "bad" ? "good" : g.hue].ink,
+                            HUE[g.hue === "bad" ? "good" : g.hue].line,
+                          ),
                         a.tone === "problem" && "border-bad/25 bg-bad-soft text-bad-ink shadow-[inset_0_-2px_0_rgb(220_38_38/0.15)]",
                         on && cn("border-transparent shadow-[var(--shadow-press)]", HUE[g.hue].fill),
                         flash === a.code && cn("ring-4", FLASH[g.hue]),
                         a.timed && "touch-none select-none [-webkit-touch-callout:none]",
-                        pressing?.code === a.code && cn("translate-y-[2px] scale-[0.98] shadow-[var(--shadow-pressed)] ring-4", FLASH[g.hue]),
-                        pause && "opacity-35 grayscale",
+                        pressing?.code === a.code &&
+                          cn("translate-y-[2px] scale-[0.98] shadow-[var(--shadow-pressed)] ring-4", FLASH[g.hue]),
+                        (over || pause) && "opacity-35 grayscale",
                       )}
                     >
                       {a.timed ? (
@@ -482,6 +561,16 @@ export function LiveScout({
                     </button>
                   );
                 })}
+                {g.id === "problem" && (
+                  <button
+                    type="button"
+                    className="rounded-xl border border-line-strong bg-card text-sm font-bold"
+                    disabled={!!pause || over}
+                    onClick={() => onNotes([...notes, { t: matchTime(), body: "Review this moment" }])}
+                  >
+                    Bookmark
+                  </button>
+                )}
               </div>
             </section>
           ))}
@@ -515,7 +604,7 @@ export function LiveScout({
         <button
           type="button"
           onClick={beginNote}
-          disabled={!!writing}
+          disabled={!!writing || over}
           aria-keyshortcuts="n"
           className="flex h-12 shrink-0 items-center gap-1.5 rounded-[14px] bg-area-fill px-3 text-[15px] font-bold text-white shadow-[var(--shadow-press)] active:translate-y-px disabled:opacity-50"
         >
@@ -524,7 +613,11 @@ export function LiveScout({
         </button>
         <button
           type="button"
-          onClick={() => { saveNote(); onDone(); }}
+          onClick={() => {
+            endHold();
+            saveNote();
+            onDone();
+          }}
           className={cn(
             "h-12 shrink-0 rounded-[14px] px-4 text-[15px] font-bold transition-[background-color,transform] active:translate-y-px",
             over ? "bg-area-fill text-white shadow-[var(--shadow-press)]" : "border border-line-strong bg-card text-ink-2",
@@ -537,15 +630,21 @@ export function LiveScout({
       {confirmCancel && (
         <div className="fixed inset-0 z-[60] flex items-end bg-ink/40" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
           <div className="pb-safe w-full rounded-t-[24px] bg-card px-5 pt-5 shadow-[var(--shadow-float)]">
-            <h2 id="cancel-title" className="text-[20px] leading-7 font-bold">Throw this match away?</h2>
+            <h2 id="cancel-title" className="text-[20px] leading-7 font-bold">
+              Throw this match away?
+            </h2>
             <p className="mt-1 text-[15px] text-ink-2">
               {live.length} {live.length === 1 ? "tap" : "taps"}
               {notes.length ? ` and ${notes.length} ${notes.length === 1 ? "note" : "notes"}` : ""} on {report.team} in{" "}
               {matchLabel(report.matchKey)} will be deleted from this phone.
             </p>
             <div className="mt-5 mb-4 grid gap-2">
-              <Button size="lg" variant="destructive" onClick={onCancel}>Throw it away</Button>
-              <Button size="lg" variant="secondary" onClick={() => setConfirmCancel(false)}>Keep scouting</Button>
+              <Button size="lg" variant="destructive" onClick={onCancel}>
+                Throw it away
+              </Button>
+              <Button size="lg" variant="secondary" onClick={() => setConfirmCancel(false)}>
+                Keep scouting
+              </Button>
             </div>
           </div>
         </div>

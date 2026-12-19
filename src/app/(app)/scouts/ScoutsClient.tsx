@@ -9,6 +9,8 @@ import { Stat } from "@/components/team/ui";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { useCurrentEvent } from "@/lib/event";
+import { noteMoments } from "@/lib/live-notes";
+import { NoteClips } from "@/components/receipts/NoteClips";
 import { accuracyText, MIN_CHECKS, scoreboard, type ScoreRow } from "@/lib/scoreboard";
 import { useMember } from "@/lib/session";
 import { useEventRecords, useEventStats } from "@/lib/use-stats";
@@ -55,6 +57,7 @@ export function ScoutsClient() {
     pit: 0,
     notes: 0,
   });
+  const clips = noteMoments((stats?.reports ?? []).filter(r => !r.discarded).sort((a,b) => b.createdAt - a.createdAt)).slice(0,3);
   const me = rows.find((r) => r.scoutId === member.id);
   const eventName = bundle ? bundle.event.short_name || bundle.event.name : eventKey;
 
@@ -73,6 +76,10 @@ export function ScoutsClient() {
           </div>
         </section>
 
+        {clips.length > 0 && <section className="rounded-2xl border border-line bg-card p-4">
+          <h2 className="font-bold">Moments our scouts spotted</h2>
+          <NoteClips notes={clips} />
+        </section>}
         {!me && (
           <section className="rounded-[var(--radius-card)] border border-dashed border-line-strong bg-card p-5">
             <h2 className="text-[16px] leading-6 font-bold">You&rsquo;re not on the board yet</h2>
@@ -91,8 +98,7 @@ export function ScoutsClient() {
               ))}
             </ol>
             <p className="mt-3 px-1 text-[13px] text-ink-3">
-              In order of matches scouted, then pit reports, then notes. Accuracy compares each scout&rsquo;s reports with
-              TBA&rsquo;s official results, and shows once there are {MIN_CHECKS} checks.
+              In order of matches scouted, then pit reports, then notes. Tower agreement compares auto and endgame climbs with TBA. It appears after {MIN_CHECKS} checks.
             </p>
           </section>
         )}
@@ -138,7 +144,7 @@ function ScoutRow({ row, mine }: { row: ScoreRow; mine: boolean }) {
           {rate !== null && (
             <span aria-hidden className={cn("size-2 shrink-0 rounded-full", rate >= 0.85 ? "bg-good" : rate >= 0.7 ? "bg-warn" : "bg-ink-3")} />
           )}
-          {accuracyText(row)}
+          {accuracyText(row).replace("Accuracy", "Tower agreement").replace("Matches TBA", "Tower matches TBA")}
         </p>
       </div>
     </li>

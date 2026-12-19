@@ -78,6 +78,7 @@ export function FieldMap({
   redLeft = true,
   position,
   marks,
+  route,
   onTap,
   className,
   labels = true,
@@ -90,6 +91,7 @@ export function FieldMap({
   redLeft?: boolean;
   position?: FieldPoint | null;
   marks?: FieldMark[];
+  route?: FieldPoint[];
   onTap?: (p: FieldPoint) => void;
   className?: string;
   /** Name the own side's structures. "goals": only the goals (they sit clear of where robots usually are). */
@@ -227,6 +229,14 @@ export function FieldMap({
             </text>
           );
         })}
+      {route && route.length > 0 && <g pointerEvents="none">
+        <polyline points={route.map(fromPoint).map(p => p.x + "," + p.y).join(" ")}
+          stroke="white" strokeWidth={6} fill="none" strokeLinejoin="round" strokeDasharray="12 5" />
+        {route.map(fromPoint).map((p,i) => <g key={i}>
+          <circle cx={p.x} cy={p.y} r={15} fill="#172947" stroke="white" strokeWidth={2} />
+          <text x={p.x} y={p.y+6} fontSize={18} textAnchor="middle" fill="white">{i+1}</text>
+        </g>)}
+      </g>}
       {/* Misses and passes underneath, made shots on top: at one spot, the cross's arms still show around the dot. */}
       {marks
         ?.map((m, i) => ({ m, i }))

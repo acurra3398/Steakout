@@ -1,5 +1,6 @@
 import type { GameConfig } from "@/game/types";
 import type { Correction, PitReport, Report } from "@/lib/model";
+import { compatibleReport } from "@/lib/schedule";
 import type { EventBundle } from "@/lib/tba/types";
 import { claimsVsReality, type ClaimCheck } from "./claims";
 import { estimateRates, type EstimateSummary } from "./estimates";
@@ -31,7 +32,20 @@ export interface EventStats {
 
 /** Runs the whole engine. Pure: call it again whenever the Dexie data changes. */
 export function eventStats({ game, reports, corrections, pit, bundle }: EventStatsInput): EventStats {
-  const effective = applyCorrections(reports, corrections);
+  const effective = applyCorrections(reports.filter(r => compatibleReport(r, bundle?.key ?? r.eventKey, game)), corrections);
+  // A deliberate replacement supersedes this scout's earlier entry only.
+  const newest = new Map<string, EffectiveReport>();
+  for (const r of effective) {
+    if (r.discarded) continue;
+    const slot = [r.eventKey, r.matchKey, r.team, r.scoutId].join("|");
+    const previous = newest.get(slot);
+    if (previous && (previous.submittedAt! > r.submittedAt! || (previous.submittedAt === r.submittedAt && previous.id > r.id))) {
+      r.discarded = true;
+    } else {
+      if (previous) previous.discarded = true;
+      newest.set(slot, r);
+    }
+  }
   const { rates, summaries } = estimateRates(game, effective, bundle?.matches);
   const teams = teamStats(game, effective, { matches: bundle?.matches, rates });
   const tba = bundle ? tbaChecks(game, teams, bundle.matches) : emptyTbaChecks();

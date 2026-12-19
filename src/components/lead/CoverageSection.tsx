@@ -6,7 +6,8 @@ import { useMemo, useState } from "react";
 import type { Station } from "@/game/types";
 import { useCurrentEvent } from "@/lib/event";
 import { matchLabel } from "@/lib/format";
-import { played, sortMatches, stationLabel, teamName } from "@/lib/schedule";
+import { outstanding, played, sortMatches, stationLabel, teamName } from "@/lib/schedule";
+import { game } from "@/game";
 import { applyCorrections } from "@/lib/stats";
 import { useEventRecords } from "@/lib/use-stats";
 import { OUR_TEAM, shortNames, useAssignments, useMembers } from "./data";
@@ -23,8 +24,22 @@ function useCoverage() {
   return useMemo(() => {
     if (!bundle || !records || !assignments) return null;
     const playedMatches = sortMatches(bundle.matches).filter(played);
-    const effective = applyCorrections(records.reports, records.corrections);
-    return { ...coverage(playedMatches, effective, assignments), playedMatches };
+    const effective = applyCorrections(
+      records.reports.filter((r) => r.game === game.key),
+      records.corrections,
+    );
+    const waiting = new Set(outstanding(assignments, effective));
+    const delivery = sortMatches(bundle.matches).flatMap((m) =>
+      assignments
+        .filter((a) => a.matchKey === m.key)
+        .map((a) => ({
+          ...a,
+          status: !waiting.has(a) ? "Received" : played(m) || effective.some((r) => r.matchKey === m.key) ? "Check" : "Upcoming",
+        })),
+    );
+    const latest = new Map<string, number>();
+    for (const r of effective) latest.set(r.scoutId, Math.max(latest.get(r.scoutId) ?? 0, r.submittedAt ?? 0));
+    return { ...coverage(playedMatches, effective, assignments), playedMatches, delivery, latest };
   }, [bundle, records, assignments]);
 }
 
@@ -46,21 +61,53 @@ export function CoverageSection() {
     );
   }
   if (!cov) return null;
-  if (!cov.rows.length) {
-    return (
-      <Card>
-        <p className="text-[15px] text-ink-2">No matches played yet. Coverage fills in as results come in from TBA.</p>
-      </Card>
-    );
-  }
+  const received = cov.delivery.filter((a) => a.status === "Received").length;
+  const check = cov.delivery.filter((a) => a.status === "Check").length;
+  const panel = (
+    <Card>
+      <h2 className="font-bold">Report delivery</h2>
+      <p className="mt-1 text-sm">
+        {received} received · {check} to check · {cov.delivery.length - received - check} upcoming
+      </p>
+      <p className="my-2 text-sm text-ink-2">
+        Received means on this device. A missing report may still be offline. Ask for a QR handoff before assigning a replay.
+      </p>
+      <details>
+        <summary className="cursor-pointer py-2 font-semibold">Last submission by scout</summary>
+        <p className="text-sm text-ink-2">Times come from submitted reports. Live device status is unknown.</p>
+        {[...new Set(cov.delivery.map((a) => a.scoutId))].map((id) => (
+          <p key={id} className="py-1 text-sm">
+            {fullName(id)} · {cov.latest.has(id) ? new Date(cov.latest.get(id)!).toLocaleString() : "Unknown"}
+          </p>
+        ))}
+      </details>
+      <details>
+        <summary className="cursor-pointer py-2 font-semibold">All assignments</summary>
+        <ul className="max-h-80 divide-y divide-line overflow-y-auto">
+          {cov.delivery.map((a) => (
+            <li key={a.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+              <span>
+                {matchLabel(a.matchKey)} · {stationLabel(a.station)} · {fullName(a.scoutId)}
+              </span>
+              <strong className={a.status === "Check" ? "text-warn-ink" : ""}>{a.status}</strong>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </Card>
+  );
+  if (!cov.rows.length) return panel;
 
   const { totals, missed } = cov;
   const rows = [...cov.rows].reverse().filter((r) => !gapsOnly || r.cells.some((c) => c.state === "missing"));
-  const ours = new Set(cov.playedMatches.filter((m) => cov.rows.find((r) => r.matchKey === m.key)?.cells.some((c) => c.team === OUR_TEAM)).map((m) => m.key));
+  const ours = new Set(
+    cov.playedMatches.filter((m) => cov.rows.find((r) => r.matchKey === m.key)?.cells.some((c) => c.team === OUR_TEAM)).map((m) => m.key),
+  );
   const missedList = [...missed.entries()].sort((a, b) => b[1].length - a[1].length);
 
   return (
     <div className="space-y-4">
+      {panel}
       <Card>
         <p className="tabular text-[22px] leading-7 font-medium">
           {totals.covered} of {totals.robots} robots
@@ -70,7 +117,7 @@ export function CoverageSection() {
         </p>
         {missedList.length > 0 && (
           <div className="mt-4 border-t border-line pt-4">
-            <p className="text-[13px] text-ink-3">Assigned but turned in nothing</p>
+            <p className="text-[13px] text-ink-3">Assigned reports missing from this device</p>
             <ul className="mt-2 space-y-1">
               {missedList.map(([id, keys]) => (
                 <li key={id} className="tabular text-[14px]">

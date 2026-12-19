@@ -124,6 +124,7 @@ export const NoteKind = z.enum([
   "pick",
   /** A scout reporting a mistake in their own report (reportId set). */
   "mistake",
+  "relief",
 ]);
 export type NoteKind = z.infer<typeof NoteKind>;
 

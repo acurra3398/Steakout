@@ -225,6 +225,10 @@ export function metricView(def: MetricDef, s: MetricSummary, trust: Trust | null
   }
 
   const detail: string[] = [];
+  const sources = [...new Set(s.matches.flatMap(m => m.sources ?? []))];
+  if (sources.length) detail.push("Estimated from " + sources.map(v => ({
+    fallback: "uncalibrated rate", event: "event rate", alliance: "alliance total", shifts: "shift totals", replay: "replay windows",
+  })[v]).join(", "));
   if (s.p75 !== null && s.n >= 3) detail.push(`Good day ${formatNumber(s.p75)}`);
   if (s.recent !== null && s.n > 4) detail.push(`Last 4: ${formatNumber(s.recent)}`);
   if (s.sd !== null) detail.push(`Give or take ${formatNumber(s.sd)}`);
@@ -325,7 +329,7 @@ export function matchSummary(game: GameConfig, tm: TeamMatch): SummaryPart[] {
     if (typeof v === "boolean") {
       if (v) out.push({ text: def.label, bad: !good });
       else if (good) out.push({ text: `No ${def.label.toLowerCase()}`, bad: false });
-    } else out.push({ text: `${def.label} ${formatNumber(v)}`, bad: false });
+    } else out.push({ text: `${def.label} ${tm.metrics[def.id]?.estimated ? "≈" : ""}${formatNumber(v)}`, bad: false });
   }
   return out;
 }

@@ -44,7 +44,7 @@ export function scoreboard({ members, reports, pit, notes, accuracy }: Input): S
 
   for (const r of reports) if (!r.deletedAt && r.submittedAt != null) row(r.scoutId, r.scoutName).matches++;
   for (const p of pit) if (!p.deletedAt) row(p.scoutId, p.scoutName).pitTeams.add(p.team);
-  for (const n of notes) if (!n.deletedAt && n.kind !== "mistake") row(n.authorId, n.authorName).notes++;
+  for (const n of notes) if (!n.deletedAt && n.kind !== "mistake" && n.kind !== "relief") row(n.authorId, n.authorName).notes++;
   for (const a of accuracy) {
     const r = rows.get(a.scoutId);
     if (!r) continue;

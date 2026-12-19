@@ -28,6 +28,7 @@ export interface ScoutValue {
   value: Value;
   evidence: TapRef[];
   estimated?: boolean;
+  sources?: MetricResult["sources"];
 }
 
 /** One metric for one robot in one match, with every scout combined. */
@@ -42,6 +43,7 @@ export interface MatchMetric {
   agree: boolean | null;
   /** Part of the value came from the official score (volleys turned into fuel). */
   estimated?: boolean;
+  sources?: MetricResult["sources"];
 }
 
 /** One robot in one match. */
@@ -211,7 +213,7 @@ function combine(matchKey: string, def: MetricDef, byReport: ScoutValue[]): Matc
     }
   }
   const estimated = byReport.some((s) => s.estimated);
-  return { matchKey, value, evidence: tidyEvidence(evidence), byReport, agree, ...(estimated ? { estimated } : {}) };
+  return { matchKey, value, evidence: tidyEvidence(evidence), byReport, agree, ...(estimated ? { estimated, sources: [...new Set(present.flatMap(s => s.sources ?? []))] } : {}) };
 }
 
 // ---------- summaries ----------
@@ -351,7 +353,7 @@ export function teamStats(game: GameConfig, reports: EffectiveReport[], opts: Te
           scoutName: r.scoutName,
           value: r.results[def.id].value,
           evidence: r.results[def.id].evidence,
-          ...(r.results[def.id].estimated ? { estimated: true } : {}),
+          ...(r.results[def.id].estimated ? { estimated: true, sources: r.results[def.id].sources } : {}),
         }));
         metrics[def.id] = combine(matchKey, def, byReport);
       }

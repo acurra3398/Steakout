@@ -14,7 +14,11 @@ import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { downloadEvent, useCurrentEvent } from "@/lib/event";
 import { matchLabel } from "@/lib/format";
-import { nextMatch, played, sortMatches, stationLabel, stationOf, teamAt, teamName } from "@/lib/schedule";
+import { game } from "@/game";
+import { compatibleReport, nextMatch, outstanding, played, sortMatches, stationLabel, stationOf, teamAt, teamName } from "@/lib/schedule";
+import { newId } from "@/lib/model";
+import { save } from "@/lib/sync";
+import { useNotes } from "@/components/prescout/data";
 import { useMember } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +33,7 @@ function Card({ children, className }: { children: React.ReactNode; className?: 
 export function HomeClient() {
   const { member, isLead } = useMember();
   const { eventKey, bundle, loading } = useCurrentEvent();
+  const relief = useNotes(eventKey, "relief");
   const [downloading, setDownloading] = useState(false);
 
   const assignments = useLiveQuery(
@@ -41,7 +46,7 @@ export function HomeClient() {
     [eventKey, member.id],
   );
   const myReports = useLiveQuery(
-    async () => (eventKey ? await db.reports.where("eventKey").equals(eventKey).filter((r) => r.scoutId === member.id).toArray() : []),
+    async () => (eventKey ? await db.reports.where("eventKey").equals(eventKey).filter((r) => r.scoutId === member.id && !r.deletedAt && compatibleReport(r,eventKey,game)).toArray() : []),
     [eventKey, member.id],
   );
 
@@ -98,9 +103,7 @@ export function HomeClient() {
 
   const order = sortMatches(bundle.matches);
   const index = new Map(order.map((m, i) => [m.key, i]));
-  const scouted = new Set((myReports ?? []).filter((r) => r.submittedAt).map((r) => `${r.matchKey}:${r.station}`));
-  const upcoming = (assignments ?? [])
-    .filter((a) => !scouted.has(`${a.matchKey}:${a.station}`))
+  const upcoming = outstanding(assignments ?? [], myReports ?? [])
     .filter((a) => {
       const m = bundle.matches.find((x) => x.key === a.matchKey);
       return m && !played(m);
@@ -110,6 +113,8 @@ export function HomeClient() {
   const nextTbaMatch = next ? bundle.matches.find((m) => m.key === next.matchKey) : null;
   const nextTeam = nextTbaMatch && next ? teamAt(nextTbaMatch, next.station) : null;
   const ours = nextMatch(bundle, OUR_TEAM);
+  const meeting = nextTeam && nextTeam !== OUR_TEAM && next ? order.slice((index.get(next.matchKey) ?? 0) + 1)
+    .find(m => !played(m) && stationOf(m, nextTeam) && stationOf(m, OUR_TEAM)) : null;
   const ourStation = ours ? stationOf(ours, OUR_TEAM) : null;
   const unsent = (myReports ?? []).filter((r) => r.submittedAt && r.dirty).length;
 
@@ -141,6 +146,7 @@ export function HomeClient() {
                     <span>
                       <span className="figure text-[17px]">{nextTeam}</span>{" "}
                       <span className="font-medium text-ink-2">{teamName(bundle, nextTeam)}</span>
+                      {meeting && <span className="mt-1 block text-sm">Watch their auto. They play {stationOf(meeting, nextTeam)?.slice(0, -1) === stationOf(meeting, OUR_TEAM)?.slice(0, -1) ? "with" : "against"} us in {matchLabel(meeting.key)}.</span>}
                     </span>
                   )}
                 </p>
@@ -149,6 +155,16 @@ export function HomeClient() {
                 <Link href={`/scout?match=${next.matchKey}&station=${next.station}`}>Scout it</Link>
               </Button>
             </div>
+            {relief?.some(n => n.authorId === member.id && n.matchKey === next.matchKey && !n.resolvedAt)
+              ? <p className="mt-3 text-sm">Relief requested. Confirm with the lead before leaving.</p>
+              : <button type="button" className="min-h-11 text-sm underline" onClick={async () => {
+                  const now = Date.now();
+                  try {
+                    await save("notes",{id:newId(),eventKey,kind:"relief",matchKey:next.matchKey,team:nextTeam,reportId:null,
+                      body:stationLabel(next.station),authorId:member.id,authorName:member.name,createdAt:now,resolvedAt:null,deletedAt:null});
+                    toast.success("Saved. If offline, tell your lead directly.");
+                  } catch { toast.error("Couldn’t save. Speak to your lead."); }
+                }}>Request relief for {matchLabel(next.matchKey)}</button>}
             {upcoming.length > 1 && (
               <p className="tabular mt-4 border-t border-brand-line/60 pt-3 text-[13px] font-medium text-ink-2">
                 Then {upcoming.slice(1, 4).map((a) => matchLabel(a.matchKey)).join(", ")}

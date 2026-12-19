@@ -27,7 +27,7 @@ export interface ScanResult {
  * calls onRecords once per complete message. Rescanning a finished code does nothing.
  * Has a paste box for laptops without a camera.
  */
-export function QrScanner({ onRecords, className }: { onRecords: (r: ScanResult) => void; className?: string }) {
+export function QrScanner({ onRecords, className }: { onRecords: (r: ScanResult) => Promise<number>; className?: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const assembler = useRef(createAssembler());
   const onRecordsRef = useRef(onRecords);
@@ -41,15 +41,26 @@ export function QrScanner({ onRecords, className }: { onRecords: (r: ScanResult)
   const [camera, setCamera] = useState<"starting" | "on" | "denied" | "none">("starting");
   const [paste, setPaste] = useState("");
 
-  function handle(text: string) {
+  const saving = useRef(false);
+  async function handle(text: string) {
+    if (saving.current) return false;
     const r = assembler.current.add(text);
     switch (r.status) {
       case "part":
         if (!r.duplicate) setStatus({ tone: "idle", text: `Got ${r.got} of ${r.total} codes` });
         break;
       case "complete":
-        setStatus({ tone: "good", text: r.total > 1 ? `All ${r.total} codes in` : "Got it" });
-        onRecordsRef.current({ records: r.records, rejected: r.rejected });
+        saving.current = true;
+        setStatus({ tone: "idle", text: "Saving…" });
+        try {
+          const skipped = await onRecordsRef.current({ records: r.records, rejected: r.rejected });
+          setStatus(skipped ? { tone: "bad", text: skipped + " records skipped. Check the list below." }
+            : { tone: "good", text: "Saved on this device" });
+        } catch {
+          assembler.current = createAssembler();
+          setStatus({ tone: "bad", text: "Couldn’t save. Check storage and scan again." });
+          return false;
+        } finally { saving.current = false; }
         break;
       case "repeat":
         setStatus({ tone: "idle", text: "Already scanned" });
@@ -100,7 +111,7 @@ export function QrScanner({ onRecords, className }: { onRecords: (r: ScanResult)
               // The same frame content shows up many times a second; only handle changes.
               if (code.rawValue && code.rawValue !== last) {
                 last = code.rawValue;
-                handle(code.rawValue);
+                if (await handle(code.rawValue) === false) last = "";
               }
             }
           } catch {
@@ -150,9 +161,9 @@ export function QrScanner({ onRecords, className }: { onRecords: (r: ScanResult)
         <summary className="cursor-pointer text-ink-3">Paste instead</summary>
         <form
           className="mt-2 flex gap-2"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            for (const line of paste.split(/\n+/).filter(Boolean)) handle(line);
+            for (const line of paste.split(/\n+/).filter(Boolean)) if (await handle(line) === false) return;
             setPaste("");
           }}
         >

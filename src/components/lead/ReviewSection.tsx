@@ -10,7 +10,7 @@ import { matchLabel, pct } from "@/lib/format";
 import { usePref } from "@/lib/prefs";
 import { stationLabel } from "@/lib/schedule";
 import { useEventRecords, useEventStats } from "@/lib/use-stats";
-import { reviewItems, type ReviewItem } from "./review";
+import { reviewed, reviewItems, type ReviewItem } from "./review";
 import { Card, CardTitle, TextButton } from "./ui";
 
 /** Report ids the head scout marked "Looks right" on this phone. */
@@ -141,14 +141,14 @@ export function ReviewSection({ scout }: { scout: string | null }) {
 
   const seen = new Set(looked);
   const mine = scout ? items.filter((i) => i.report.scoutId === scout) : items;
-  const dealt = mine.filter((i) => i.corrected || seen.has(i.report.id));
-  const rest = mine.filter((i) => !i.corrected && !seen.has(i.report.id));
+  const dealt = mine.filter((i) => reviewed(i, seen));
+  const rest = mine.filter((i) => !reviewed(i, seen));
   const worth = rest.filter((i) => i.severity >= 2);
   const allianceOnly = rest.filter((i) => i.severity < 2);
   const scoutName = scout ? (stats.reports.find((r) => r.scoutId === scout)?.scoutName ?? "This scout") : null;
 
   const open = new Map<string, number>();
-  for (const i of items) if (!i.corrected && !seen.has(i.report.id) && i.severity >= 2) open.set(i.report.scoutId, (open.get(i.report.scoutId) ?? 0) + 1);
+  for (const i of items) if (!reviewed(i, seen) && i.severity >= 2) open.set(i.report.scoutId, (open.get(i.report.scoutId) ?? 0) + 1);
   const reportsBy = new Map<string, number>();
   for (const r of stats.reports) if (!r.discarded) reportsBy.set(r.scoutId, (reportsBy.get(r.scoutId) ?? 0) + 1);
   const accuracy = [...stats.scoutAccuracy].sort((a, b) => (a.rate ?? 2) - (b.rate ?? 2) || a.scoutName.localeCompare(b.scoutName));
@@ -183,12 +183,12 @@ export function ReviewSection({ scout }: { scout: string | null }) {
         scout={scout}
         collapsed
       />
-      <Group title="Dealt with" note="Corrected, thrown out, or marked as looking right on this phone." items={dealt} scout={scout} collapsed />
+      <Group title="Dealt with" note="Marked as looking right on this phone." items={dealt} scout={scout} collapsed />
 
       {!scout && (
         <Card className="p-0">
           <div className="px-5 pt-5 pb-3">
-            <CardTitle>Scouts against TBA</CardTitle>
+            <CardTitle>Tower checks against TBA</CardTitle>
             <p className="mt-1 text-[14px] text-ink-2">Per-robot checks TBA can confirm, like climbs. Tap a scout to see their reports.</p>
           </div>
           {accuracy.length ? (
@@ -227,6 +227,6 @@ export function ReviewSummary() {
   const [looked] = useLooked();
   if (!items) return null;
   const seen = new Set(looked);
-  const n = items.filter((i) => !i.corrected && !seen.has(i.report.id) && i.severity >= 2).length;
+  const n = items.filter((i) => !reviewed(i, seen) && i.severity >= 2).length;
   return <>{n ? `${n} ${n === 1 ? "report" : "reports"} worth a look` : "Nothing to look at"}</>;
 }

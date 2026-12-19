@@ -66,7 +66,7 @@ export function claimsVsReality(game: GameConfig, pitReports: PitReport[], teams
       const matches: ClaimMatch[] = [];
       for (const m of stats?.matches ?? []) {
         const mm = m.metrics[claim.metric];
-        if (!mm || mm.value === null) continue;
+        if (!mm || mm.value === null || mm.sources?.includes("fallback")) continue;
         let held = false;
         try {
           held = claim.held(answer, { value: mm.value, evidence: mm.evidence }) === true;
@@ -85,7 +85,9 @@ export function claimsVsReality(game: GameConfig, pitReports: PitReport[], teams
         held: heldCount,
         total: matches.length,
         matches,
-        sentence: claimSentence(text, heldCount, matches.length),
+        sentence: stats?.metrics[claim.metric]?.matches.some(m => m.estimated)
+          ? "Claimed " + text + ". Estimates or counts support it in " + heldCount + " of " + matches.length + " usable matches."
+          : claimSentence(text, heldCount, matches.length),
       });
     }
     out.set(team, checks);

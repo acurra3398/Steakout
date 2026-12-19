@@ -195,7 +195,7 @@ function EventPicker({
   onPick: (e: EventListItem) => void;
   onClose: () => void;
 }) {
-  const years = useMemo(() => [...new Set([game.year, game.year + 1])], []);
+  const years = useMemo(() => [game.year], []);
   const [year, setYear] = useState(game.year);
   const [query, setQuery] = useState("");
   const [lists, setLists] = useState<Record<number, EventListItem[] | { error: string }>>({});

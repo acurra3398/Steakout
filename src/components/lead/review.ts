@@ -12,14 +12,14 @@ import type { EffectiveReport, TbaChecks, TeamStats } from "@/lib/stats";
  * weakest hint about any one report).
  */
 
-export type ReasonKind = "wrong-team" | "tba" | "mistake" | "disagree" | "alliance";
+export type ReasonKind = "replay" | "wrong-team" | "tba" | "mistake" | "disagree" | "alliance";
 
 export interface Reason {
   kind: ReasonKind;
   text: string;
 }
 
-export const SEVERITY: Record<ReasonKind, number> = { "wrong-team": 4, tba: 3, mistake: 3, disagree: 2, alliance: 1 };
+export const SEVERITY: Record<ReasonKind, number> = { replay: 2, "wrong-team": 4, tba: 3, mistake: 3, disagree: 2, alliance: 1 };
 
 export interface ReviewItem {
   report: EffectiveReport;
@@ -70,6 +70,11 @@ export function reviewReasons({ game, teams, tba, notes }: Omit<ReviewInput, "re
   const label = new Map(game.metrics.map((m) => [m.id, m.label]));
   for (const s of teams.values()) {
     for (const m of s.matches) {
+      for (const { report } of m.reports) {
+        const missed = report.fields.missed;
+        if (Array.isArray(missed) && missed.length) add(report.id,{kind:"replay",text:"Missed view · "+missed.join(", ")});
+        else if (report.fields.replayOwner) add(report.id,{kind:"replay",text:"Replay assigned"});
+      }
       if (m.reports.length < 2) continue;
       const off = Object.entries(m.metrics)
         .filter(([, mm]) => mm.agree === false)
@@ -93,6 +98,14 @@ export function reviewReasons({ game, teams, tba, notes }: Omit<ReviewInput, "re
 
   for (const list of out.values()) list.sort((a, b) => SEVERITY[b.kind] - SEVERITY[a.kind]);
   return out;
+}
+
+/** Sign off only the exact set of findings reviewed on this version. */
+export function reviewKey(report: EffectiveReport, reasons: Reason[]) {
+  return JSON.stringify([report.id, report.updatedAt, report.corrections.map(c => c.id), reasons]);
+}
+export function reviewed(item: ReviewItem, seen: Set<string>) {
+  return !item.report.fields.replayOwner && !item.reasons.some(reason => reason.kind === "mistake") && seen.has(reviewKey(item.report, item.reasons));
 }
 
 /** Reports with at least one reason. Not yet corrected first, then worst, then most recent match. */
