@@ -74,6 +74,7 @@ export function CowBuddy({ say, every = 20_000, className }: { say: (turn: numbe
     <button
       type="button"
       onClick={() => setTurn((t) => t + 1)}
+      data-inline-buddy
       className={cn("flex w-full items-end gap-2 text-left", className)}
       aria-label={`Bessie says: ${line.text} Tap for something new.`}
     >

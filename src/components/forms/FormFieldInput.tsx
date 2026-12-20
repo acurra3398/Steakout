@@ -167,7 +167,10 @@ export function FormFieldInput({
           alliance={alliance}
           redLeft={redLeft}
           position={(value as FieldPoint) ?? null}
+          // Only the robot's own side shows, so a start can't land on the far side.
+          show={input.area ?? 500}
           onTap={(p) => onChange(p)}
+          label={`${field.label}. Tap where the robot starts on its alliance's side`}
           className="rounded-[12px]"
         />
       )}

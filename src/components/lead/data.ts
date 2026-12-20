@@ -162,3 +162,17 @@ export async function addMistakeNote(n: Pick<Note, "eventKey" | "team" | "matchK
 export async function setNoteResolved(n: Note, resolved: boolean) {
   await save("notes", { ...withoutDirty(n), resolvedAt: resolved ? Date.now() : null });
 }
+
+/** People free to take a seat in a match: on the team, not already in that match, not `except`. */
+export function freeFor(members: Member[], assignments: Assignment[], matchKey: string, except: string): Member[] {
+  const busy = new Set(assignments.filter((a) => a.matchKey === matchKey && !a.deletedAt).map((a) => a.scoutId));
+  return members.filter((m) => !m.removedAt && !m.deletedAt && m.id !== except && !busy.has(m.id));
+}
+
+/** Move one seat to another scout in one step (a relief or a hand-off). */
+export async function handOffSeat(seat: Assignment, toScoutId: string, setBy: string) {
+  await applySeats(seat.eventKey, setBy, {
+    remove: [{ id: seat.id, matchKey: seat.matchKey, station: seat.station, scoutId: seat.scoutId }],
+    add: [{ matchKey: seat.matchKey, station: seat.station, scoutId: toScoutId }],
+  });
+}

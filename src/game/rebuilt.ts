@@ -126,7 +126,7 @@ export const rebuilt: GameConfig = {
     { code: "RC", label: "Moving again", short: "Recovered", kind: "event", group: "problem", tone: "neutral" },
   ],
   breakdownCodes: ["ST", "BD", "TP", "ES", "DD"],
-  preMatch: [{ id: "startPos", label: "Starting spot", help: "Tap where the robot starts", input: { kind: "position" } }],
+  preMatch: [{ id: "startPos", label: "Starting spot", help: "Tap where the robot starts on its side", input: { kind: "position" } }],
   postMatch: [
     { id: "notes", label: "Notes", help: "Anything the buttons missed", input: { kind: "text", long: true } },
   ],

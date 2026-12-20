@@ -63,7 +63,19 @@ export function thanksLine(o: { top: number; seed: string }, turn = 0): BuddyLin
 }
 
 /** On Home, between matches. */
-export function homeLine(o: { today: number; total: number; next: string | null; seed: string }, turn = 0): BuddyLine {
+export function homeLine(
+  o: { today: number; total: number; next: string | null; breakUntil?: string | null; seed: string },
+  turn = 0,
+): BuddyLine {
+  if (o.breakUntil) {
+    const lines = [
+      `Break time until ${o.breakUntil}. Stretch those legs.`,
+      `You're off until ${o.breakUntil}. Water, snack, back.`,
+      `Go see the pits. Back for ${o.breakUntil}.`,
+      `Rest up. ${o.breakUntil} is yours.`,
+    ];
+    return { text: pick(lines, o.seed, turn), mood: "chill" };
+  }
   if (o.next) {
     const lines = [
       `${o.next} is yours. I'll be cheering.`,
@@ -94,4 +106,26 @@ export function homeLine(o: { today: number; total: number; next: string | null;
 export function countToday(submittedAt: (number | null | undefined)[], now = Date.now()): number {
   const day = new Date(now).toDateString();
   return submittedAt.filter((t) => t != null && new Date(t).toDateString() === day).length;
+}
+
+/** Tips for each page, for when Bessie has nothing about you to say. */
+const PAGE_TIPS: Record<string, string[]> = {
+  "/scout": [
+    "Hit Start the moment the match starts.",
+    "Hold Shooting the whole time they shoot.",
+    "Lost the robot? Mark the phase you missed after.",
+  ],
+  "/teams": ["Tap any stat to watch the clips behind it.", "Stats with a red dot need more matches.", "Compare two teams side by side from here."],
+  "/team": ["Every number here has video. Tap it.", "Claims vs reality: what they said vs what we saw.", "Check the notes before you trust a stat."],
+  "/picks": ["Mark Do not pick and they drop off the list.", "Drag to rank. Strategy will thank you.", "Tap a team for its clips before you rank it."],
+  "/lead": ["Fill the seats, then let the scouts scout.", "Skip teams you already know to save your crew.", "Someone needs relief? It shows up right here."],
+  "/scan": ["Hold the code steady and a bit away.", "Scanning twice is fine. No duplicates, ever."],
+  "/more": ["Tap me any time for help.", "Turn on notifications so you hear about shifts."],
+};
+const ANY_PAGE = ["Tap me if something's confusing.", "Moo. Good scouting wins matches.", "Drink some water. Scouts need it too.", "You're doing great. Keep it up."];
+
+export function pageTip(pathname: string, seed: string, turn = 0): BuddyLine {
+  const key = Object.keys(PAGE_TIPS).find((k) => pathname === k || pathname.startsWith(k + "/")) ?? "";
+  const lines = [...(PAGE_TIPS[key] ?? []), ...ANY_PAGE];
+  return { text: pick(lines, seed, turn), mood: "cheer" };
 }

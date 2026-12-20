@@ -17,6 +17,7 @@ import { useNotes } from "@/components/prescout/data";
 import { setNoteResolved, applySeats, OUR_TEAM, shortNames, useAssignments, useCheckins, useMembers } from "./data";
 import { CountChip, GridCell, MatchGrid } from "./MatchGrid";
 import { autoFill, conflicts, diffSeats, setCell, type PlanMatch } from "./rotation";
+import { HandOff } from "./HandOff";
 import { SkipTeamsCard, useSkipTeams } from "./SkipTeams";
 import { Card, Chip, Label, Problem, Sheet, Stepper, TextButton, selectClass } from "./ui";
 
@@ -151,13 +152,25 @@ export function AssignSection() {
         ?.filter((n) => !n.resolvedAt)
         .map((n) => (
           <Card key={n.id}>
-            <p>
-              {n.authorName} needs relief · {matchLabel(n.matchKey ?? "")} · {n.body}
-            </p>
-            <p className="my-2 text-sm">Change the seat below and confirm with the scout.</p>
-            <Button variant="secondary" onClick={() => void setNoteResolved(n, true)}>
-              Mark covered
-            </Button>
+            <div id="relief" className="scroll-mt-24">
+              <p className="text-[16px] font-semibold">
+                {n.authorName} needs relief for {matchLabel(n.matchKey ?? "")} · {n.body}
+              </p>
+              {(() => {
+                const seat = (assignments ?? []).find((a) => a.matchKey === n.matchKey && a.scoutId === n.authorId);
+                return seat ? (
+                  <>
+                    <p className="mt-1 mb-2 text-[14px] text-ink-2">Give the seat to someone free. Then tell {n.authorName} they can go.</p>
+                    <HandOff seat={seat} by={member.id} note={n} />
+                  </>
+                ) : (
+                  <p className="mt-1 mb-2 text-[14px] text-ink-2">Their seat has already moved.</p>
+                );
+              })()}
+              <Button variant="ghost" className="mt-2 px-0 underline underline-offset-4" onClick={() => void setNoteResolved(n, true)}>
+                Mark covered
+              </Button>
+            </div>
           </Card>
         ))}
       <SkipTeamsCard />

@@ -19,6 +19,8 @@ import {
 import Link from "next/link";
 import { InstallSheet } from "./InstallPrompt";
 import { UpdateBanner } from "./UpdateBanner";
+import { HeaderCow } from "@/components/buddy/HeaderCow";
+import { ReliefAlert } from "@/components/lead/ReliefAlert";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { NexusBanner } from "@/components/nexus/NexusBanner";
@@ -225,6 +227,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
       <InstallSheet />
       <UpdateBanner />
+      <ReliefAlert />
     </ReceiptsProvider>
   );
 }
@@ -301,6 +304,7 @@ export function Screen({
           <div className="flex items-center gap-2">
             {actions}
             <SyncStatus compact className="lg:hidden" />
+            <HeaderCow />
           </div>
         </header>
         <EventLine className="mt-0.5 mb-5 lg:hidden" />

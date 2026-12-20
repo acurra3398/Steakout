@@ -1,9 +1,14 @@
 "use client";
 
-import { CowBuddy } from "@/components/buddy/CowBuddy";
+import { BuddySays } from "@/components/buddy/say-store";
+import { HandOff } from "@/components/lead/HandOff";
+import { useMembers } from "@/components/lead/data";
+import { matchTime } from "@/components/prescout/matches";
+import { breakPlan } from "@/lib/breaks";
+import { ringLeads } from "@/lib/relief/client";
 import { countToday, homeLine } from "@/lib/buddy";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Coffee } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -17,6 +22,7 @@ import { matchLabel } from "@/lib/format";
 import { game } from "@/game";
 import { compatibleReport, nextMatch, outstanding, played, sortMatches, stationLabel, stationOf, teamAt, teamName } from "@/lib/schedule";
 import { newId } from "@/lib/model";
+import type { Station } from "@/game/types";
 import { save } from "@/lib/sync";
 import { useNotes } from "@/components/prescout/data";
 import { useMember } from "@/lib/session";
@@ -30,11 +36,39 @@ function Card({ children, className }: { children: React.ReactNode; className?: 
   );
 }
 
+/** Saves a relief request for the scout's next seat and rings the head scouts' phones. */
+async function askRelief(o: {
+  eventKey: string;
+  seat: { matchKey: string; station: Station };
+  team: number | null;
+  member: { id: string; name: string };
+  leadNames: string;
+}) {
+  const now = Date.now();
+  try {
+    await save("notes", {
+      id: newId(), eventKey: o.eventKey, kind: "relief", matchKey: o.seat.matchKey, team: o.team, reportId: null,
+      body: stationLabel(o.seat.station), authorId: o.member.id, authorName: o.member.name, createdAt: now, resolvedAt: null, deletedAt: null,
+    });
+  } catch {
+    toast.error(`Couldn't save. Find ${o.leadNames} in person.`);
+    return;
+  }
+  const reached = await ringLeads(o.seat.matchKey, o.seat.station);
+  toast.success(
+    reached
+      ? `Sent to ${o.leadNames}. Stay in your seat until they say you're covered.`
+      : `Saved. It reaches ${o.leadNames} once you're online, so tell them in person too.`,
+  );
+}
+
 export function HomeClient() {
   const { member, isLead } = useMember();
   const { eventKey, bundle, loading } = useCurrentEvent();
   const relief = useNotes(eventKey, "relief");
+  const members = useMembers();
   const [downloading, setDownloading] = useState(false);
+  const [handingOff, setHandingOff] = useState(false);
 
   const assignments = useLiveQuery(
     async () =>
@@ -119,21 +153,52 @@ export function HomeClient() {
   const unsent = (myReports ?? []).filter((r) => r.submittedAt && r.dirty).length;
 
   const submitted = (myReports ?? []).filter((r) => r.submittedAt);
+  // Matches still to come for this scout: unplayed, and after the last one they sent (its score may not be in yet).
+  const lastSent = Math.max(-1, ...submitted.map((r) => index.get(r.matchKey) ?? -1));
+  const unplayed = order.filter((m, i) => !played(m) && i > lastSent);
+  const breaks = breakPlan(unplayed, new Set(upcoming.map((a) => a.matchKey)));
+  const tz = bundle.event.timezone;
+  const backAt = breaks.now?.back ? matchTime(bundle.matches.find((m) => m.key === breaks.now!.back)!, tz) : null;
+  const leads = (members ?? []).filter((m) => m.role === "lead" && !m.removedAt && m.id !== member.id);
+  const leadNames = leads.length ? leads.map((m) => m.name.split(" ")[0]).join(" or ") : "the head scout";
+  const myRelief = next ? relief?.find((n) => n.authorId === member.id && n.matchKey === next.matchKey) : undefined;
   const buddy = (turn: number) =>
     homeLine(
       {
         today: countToday(submitted.map((r) => r.submittedAt)),
         total: submitted.length,
         next: next ? matchLabel(next.matchKey) : null,
+        breakUntil: breaks.now?.back ? matchLabel(breaks.now.back) : null,
         seed: next?.matchKey ?? String(submitted.length),
       },
       turn,
     );
 
+
   return (
     <Screen title="Up next">
       <div className="space-y-4">
-        {myReports !== undefined && <CowBuddy say={buddy} />}
+        <BuddySays say={buddy} version={`${next?.matchKey}|${submitted.length}|${breaks.now?.back}`} />
+        {breaks.now && (
+          <Card className="border-good/30 bg-good-soft">
+            <div className="flex items-start gap-3">
+              <Coffee className="mt-0.5 size-6 shrink-0 text-good-ink" strokeWidth={2} aria-hidden />
+              <div className="min-w-0">
+                <p className="text-[22px] leading-7 font-extrabold text-good-ink">You&rsquo;re on break</p>
+                <p className="mt-1 text-[15px] text-ink">
+                  {breaks.now.back ? (
+                    <>
+                      Back for <span className="font-semibold">{matchLabel(breaks.now.back)}</span>
+                      {backAt ? `, about ${backAt}` : ""}. {breaks.now.matches} {breaks.now.matches === 1 ? "match" : "matches"} off.
+                    </>
+                  ) : (
+                    "Nothing else assigned."
+                  )}
+                </p>
+              </div>
+            </div>
+          </Card>
+        )}
         {next && nextTbaMatch ? (
           <Card className="border-brand-line bg-[linear-gradient(160deg,var(--color-brand-soft),var(--color-card)_75%)]">
             <p className="text-[14px] font-semibold text-brand-ink">Your next match</p>
@@ -155,16 +220,36 @@ export function HomeClient() {
                 <Link href={`/scout?match=${next.matchKey}&station=${next.station}`}>Scout it</Link>
               </Button>
             </div>
-            {relief?.some(n => n.authorId === member.id && n.matchKey === next.matchKey && !n.resolvedAt)
-              ? <p className="mt-3 text-sm">Relief requested. Confirm with the lead before leaving.</p>
-              : <button type="button" className="min-h-11 text-sm underline" onClick={async () => {
-                  const now = Date.now();
-                  try {
-                    await save("notes",{id:newId(),eventKey,kind:"relief",matchKey:next.matchKey,team:nextTeam,reportId:null,
-                      body:stationLabel(next.station),authorId:member.id,authorName:member.name,createdAt:now,resolvedAt:null,deletedAt:null});
-                    toast.success("Saved. If offline, tell your lead directly.");
-                  } catch { toast.error("Couldn’t save. Speak to your lead."); }
-                }}>Request relief for {matchLabel(next.matchKey)}</button>}
+            {breaks.next && (
+              <p className="mt-4 text-[14px] font-medium text-good-ink">
+                {breaks.next.back
+                  ? `Break after ${matchLabel(breaks.next.after)}: ${breaks.next.matches} ${breaks.next.matches === 1 ? "match" : "matches"} off, back for ${matchLabel(breaks.next.back)}.`
+                  : `After ${matchLabel(breaks.next.after)} you're done for now.`}
+              </p>
+            )}
+            {isLead ? (
+              handingOff ? (
+                <div className="mt-3 space-y-2">
+                  <p className="text-[14px] font-semibold">Who takes {matchLabel(next.matchKey)}?</p>
+                  <HandOff seat={next} by={member.id} onDone={() => setHandingOff(false)} />
+                  <button type="button" className="min-h-11 text-[14px] text-ink-2 underline underline-offset-4" onClick={() => setHandingOff(false)}>
+                    Keep it
+                  </button>
+                </div>
+              ) : (
+                <button type="button" className="mt-2 min-h-11 text-[14px] text-ink-2 underline underline-offset-4" onClick={() => setHandingOff(true)}>
+                  Hand off {matchLabel(next.matchKey)}
+                </button>
+              )
+            ) : myRelief && !myRelief.resolvedAt ? (
+              <p className="mt-3 text-[14px] text-ink-2">
+                Asked {leadNames} to cover {matchLabel(next.matchKey)}. Stay in your seat until they say you&rsquo;re covered.
+              </p>
+            ) : (
+              <button type="button" className="mt-2 min-h-11 text-left text-[14px] text-ink-2 underline underline-offset-4" onClick={() => void askRelief({ eventKey, seat: next, team: nextTeam, member, leadNames })}>
+                Ask {leadNames} for relief in {matchLabel(next.matchKey)}
+              </button>
+            )}
             {upcoming.length > 1 && (
               <p className="tabular mt-4 border-t border-brand-line/60 pt-3 text-[13px] font-medium text-ink-2">
                 Then {upcoming.slice(1, 4).map((a) => matchLabel(a.matchKey)).join(", ")}

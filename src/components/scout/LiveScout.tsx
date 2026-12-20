@@ -94,7 +94,7 @@ export function LiveScout({
 
   const tenths = Math.max(0, Math.floor((now - report.startedAt) / 100));
   const seconds = tenths / 10;
-  const [showMap, setShowMap] = useState(false);
+  const [showMap, setShowMap] = useState(true);
   // Shift controls. Back: count the next taps in the previous phase (a last-second score),
   // until 10 s after the last tap. Forward: jump the clock to the next phase (late Start,
   // or auto ended early), with a few seconds to undo.
@@ -291,7 +291,9 @@ export function LiveScout({
   const groups = game.groups
     .map((g, i) => ({ ...g, hue: groupHue(g.id, i), actions: visible.filter((a) => a.group === g.id) }))
     .filter((g) => g.actions.length);
-  const phaseProgress = Math.min(1, (seconds - phase.start) / (phase.end - phase.start));
+  // The bar runs down through the period on the field clock, whichever phase taps count in.
+  const phaseLeft = Math.max(0, clockPhase.end - seconds);
+  const phaseShare = Math.min(1, phaseLeft / (clockPhase.end - clockPhase.start));
 
   return (
     <div className="pt-safe pb-safe fixed inset-0 z-50 flex flex-col bg-page">
@@ -373,11 +375,16 @@ export function LiveScout({
           )}
         </div>
       </header>
-      <div className={cn("mx-4 h-1.5 overflow-hidden rounded-full", alliance === "red" ? "bg-red-soft" : "bg-blue-soft")}>
-        <div
-          className={cn("h-full origin-left rounded-full", alliance === "red" ? "bg-red" : "bg-blue")}
-          style={{ transform: `scaleX(${over ? 1 : phaseProgress})` }}
-        />
+      <div className="mx-4 flex items-center gap-3" aria-label={over ? "Match over" : `${Math.ceil(phaseLeft)} seconds left in ${clockPhase.label}`}>
+        <div className={cn("h-2.5 min-w-0 flex-1 overflow-hidden rounded-full", alliance === "red" ? "bg-red-soft" : "bg-blue-soft")}>
+          <div
+            className={cn("h-full origin-left rounded-full", phaseLeft <= 5 && !over ? "bg-warn" : alliance === "red" ? "bg-red" : "bg-blue")}
+            style={{ transform: `scaleX(${over ? 0 : phaseShare})` }}
+          />
+        </div>
+        <p className={cn("tabular shrink-0 text-[16px] font-bold", over ? "text-ink-3" : phaseLeft <= 5 ? "text-warn-ink" : "text-ink")} aria-hidden>
+          {over ? "Done" : `${clock(Math.ceil(phaseLeft) * 10)} left in ${clockPhase.label}`}
+        </p>
       </div>
 
       {writing && (

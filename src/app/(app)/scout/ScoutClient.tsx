@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import { QrShow } from "@/components/qr/QrShow";
 import { NoteClips } from "@/components/receipts/NoteClips";
 import { FormFieldInput } from "@/components/forms/FormFieldInput";
+import { matchTime } from "@/components/prescout/matches";
+import { breakPlan } from "@/lib/breaks";
 import { CowBuddy } from "@/components/buddy/CowBuddy";
 import { LiveScout } from "@/components/scout/LiveScout";
 import { allianceTeams, PartnerCompare } from "@/components/scout/PartnerCompare";
@@ -387,6 +389,13 @@ export function ScoutClient() {
             turn,
           );
     const stored = mine?.find((r) => r.id === report.id && r.updatedAt >= report.updatedAt);
+    // Only matches after this one: its score usually isn't in yet, so it still looks unplayed.
+    const here = matches.findIndex((m) => m.key === report.matchKey);
+    const ahead = upcoming.filter((m) => matches.indexOf(m) > here);
+    const breaks = breakPlan(ahead, new Set(pending.map((a) => a.matchKey)));
+    const nextSeat = ahead.find((m) => pending.some((a) => a.matchKey === m.key));
+    const backMatch = breaks.now?.back ? matches.find((m) => m.key === breaks.now!.back) : undefined;
+    const backAt = backMatch ? matchTime(backMatch, bundle?.event.timezone) : null;
     return (
       <Screen title="Saved">
         <div className="space-y-5">
@@ -394,6 +403,22 @@ export function ScoutClient() {
           <p role="status">
             {matchLabel(report.matchKey)} · {report.team} · {stored && !stored.dirty ? "Synced to team" : "Saved here · waiting to send"}
           </p>
+          {assignments && assignments.length > 0 && (
+            <div className={cn("rounded-[var(--radius-card)] px-4 py-3", breaks.now || !nextSeat ? "bg-good-soft text-good-ink" : "bg-raised")}>
+              <p className="text-[17px] font-bold">
+                {!nextSeat
+                  ? "That was your last one for now"
+                  : breaks.now
+                    ? `Break time until ${matchLabel(nextSeat.key)}`
+                    : `${matchLabel(nextSeat.key)} is next, right away`}
+              </p>
+              {nextSeat && breaks.now && (
+                <p className="mt-0.5 text-[14px] text-ink">
+                  {breaks.now.matches} {breaks.now.matches === 1 ? "match" : "matches"} off{backAt ? `. Be back by about ${backAt}` : ""}.
+                </p>
+              )}
+            </div>
+          )}
           <div className="flex gap-2">
             <Button size="lg" className="flex-1" disabled={busy || !stored} onClick={reset}>
               {complete ? "Shift complete" : "Next match"}

@@ -92,7 +92,8 @@ export type FieldInput =
   | { kind: "scale"; min: number; max: number; lowLabel: string; highLabel: string }
   | { kind: "bool" }
   | { kind: "text"; long?: boolean }
-  | { kind: "position" };
+  /** A spot on the field. `area`: how far from the robot's own wall it can be, 0-1000 (default 500, its own half). */
+  | { kind: "position"; area?: number };
 
 export interface FormField {
   id: string;
